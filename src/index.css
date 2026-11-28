@@ -1,0 +1,520 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Fredoka', system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #f6efe2;
+    color: #2b1d12;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes swayGentle {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(2.5deg); }
+}
+
+@keyframes meteorFall {
+  0% { transform: translate(60px, -60px) scale(0.8); opacity: 0; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translate(-25px, 25px) scale(1); opacity: 0.9; }
+}
+
+@keyframes sparkPulse {
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.25); opacity: 1; }
+}
+
+@keyframes flashLightning {
+  0%, 88%, 100% { opacity: 0; }
+  90%, 94% { opacity: 0.75; }
+  92% { opacity: 0.2; }
+}
+
+@keyframes shakeLight {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+
+@keyframes sunbeamPulse {
+  0%, 100% { opacity: 0.25; transform: scale(0.98); }
+  50% { opacity: 0.62; transform: scale(1.04); }
+}
+
+@keyframes smokeRise {
+  0% { transform: translateY(8px) scale(0.85); opacity: 0; }
+  30% { opacity: 0.55; }
+  100% { transform: translateY(-48px) scale(1.35); opacity: 0; }
+}
+
+@keyframes fireFlicker {
+  0%, 100% { transform: scaleY(1) skewX(-2deg); opacity: 0.85; }
+  35% { transform: scaleY(1.16) skewX(3deg); opacity: 1; }
+  70% { transform: scaleY(0.92) skewX(-3deg); opacity: 0.78; }
+}
+
+@keyframes sparkFly {
+  0% { transform: translate(0, 0) scale(1); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate(18px, -64px) scale(0.4); opacity: 0; }
+}
+
+@keyframes petalFall {
+  0% { transform: translate(0, -16px) rotate(0deg); opacity: 0; }
+  15% { opacity: 0.95; }
+  85% { opacity: 0.9; }
+  100% { transform: translate(26px, 210px) rotate(220deg); opacity: 0; }
+}
+
+@keyframes leafFall {
+  0% { transform: translate(-20px, -10px) rotate(0deg); opacity: 0; }
+  20% { opacity: 0.9; }
+  100% { transform: translate(75px, 185px) rotate(160deg); opacity: 0; }
+}
+
+@keyframes windSweep {
+  0% { transform: translateX(-80px); opacity: 0; }
+  30% { opacity: 0.65; }
+  100% { transform: translateX(180px); opacity: 0; }
+}
+
+@keyframes bannerWave {
+  0%, 100% { transform: skewY(-2deg) scaleX(1); }
+  50% { transform: skewY(3deg) scaleX(0.94); }
+}
+
+@keyframes shipSail {
+  0% { transform: translateX(-45px) translateY(0px); opacity: 0.85; }
+  50% { transform: translateX(45px) translateY(-4px); opacity: 1; }
+  100% { transform: translateX(135px) translateY(1px); opacity: 0.85; }
+}
+
+@keyframes cartRoll {
+  0% { transform: translateX(-90px); opacity: 0; }
+  15% { opacity: 0.9; }
+  85% { opacity: 0.9; }
+  100% { transform: translateX(210px); opacity: 0; }
+}
+
+@keyframes patrolRun {
+  0% { transform: translateX(-110px); opacity: 0; }
+  15% { opacity: 0.85; }
+  85% { opacity: 0.85; }
+  100% { transform: translateX(260px); opacity: 0; }
+}
+
+@keyframes routeDash {
+  to { stroke-dashoffset: -36; }
+}
+
+@keyframes beaconPulse {
+  0%, 100% { transform: scale(1); opacity: 0.75; }
+  50% { transform: scale(1.45); opacity: 0.25; }
+}
+
+@keyframes clashSpark {
+  0%, 100% { transform: scale(0.7) rotate(0deg); opacity: 0.35; }
+  50% { transform: scale(1.2) rotate(18deg); opacity: 1; }
+}
+
+@keyframes auraExpand {
+  0% { transform: scale(0.75); opacity: 0.75; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+@keyframes rayRotate {
+  0% { transform: rotate(0deg); opacity: 0.55; }
+  50% { opacity: 0.9; }
+  100% { transform: rotate(360deg); opacity: 0.55; }
+}
+
+@keyframes eyeGlint {
+  0%, 70%, 100% { opacity: 0.45; transform: scale(0.95); }
+  85% { opacity: 1; transform: scale(1.18); }
+}
+
+@keyframes arrowFly {
+  0% { transform: translate(-40px, 16px); opacity: 0; }
+  25% { opacity: 0.95; }
+  100% { transform: translate(110px, -28px); opacity: 0; }
+}
+
+@keyframes twinkleStar {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+
+/* Character Story Choreography Keyframes */
+@keyframes charApproachRight {
+  0%, 100% { transform: translateX(-14px) translateY(0px) rotate(-2deg); }
+  50% { transform: translateX(12px) translateY(-5px) rotate(2deg); }
+}
+
+@keyframes charGentleBow {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(2px) rotate(-5deg); }
+}
+
+@keyframes charCradle {
+  0%, 100% { transform: translateY(0px) rotate(-2.5deg); }
+  50% { transform: translateY(-4px) rotate(2.5deg); }
+}
+
+@keyframes charBabyRock {
+  0%, 100% { transform: translate(51px, 66px) rotate(-14deg); }
+  50% { transform: translate(51px, 64px) rotate(-8deg); }
+}
+
+@keyframes charStealthPeek {
+  0%, 100% { transform: translateX(-12px) translateY(3px) scale(0.97) rotate(-3deg); }
+  45% { transform: translateX(10px) translateY(-2px) scale(1.02) rotate(3deg); }
+  70% { transform: translateX(6px) translateY(0px) scale(1) rotate(0deg); }
+}
+
+@keyframes charLungeRight {
+  0%, 100% { transform: translateX(0px) rotate(0deg); }
+  35% { transform: translateX(18px) translateY(-6px) rotate(7deg); }
+  65% { transform: translateX(-4px) translateY(0px) rotate(-3deg); }
+}
+
+@keyframes charZenDodge {
+  0%, 100% { transform: translateX(0px) translateY(0px) rotate(0deg); }
+  35% { transform: translateX(10px) translateY(-7px) rotate(4deg); }
+  70% { transform: translateX(-6px) translateY(-3px) rotate(-2deg); }
+}
+
+@keyframes charRoyalSway {
+  0%, 100% { transform: translateY(0px) rotate(-2deg); }
+  50% { transform: translateY(-5px) rotate(2deg); }
+}
+
+@keyframes charMarch {
+  0%, 100% { transform: translateY(0px) translateX(-4px) rotate(-2deg); }
+  25% { transform: translateY(-6px) translateX(0px) rotate(1deg); }
+  50% { transform: translateY(0px) translateX(6px) rotate(2deg); }
+  75% { transform: translateY(-6px) translateX(0px) rotate(-1deg); }
+}
+
+@keyframes charNodRegal {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-2px) rotate(3deg); }
+}
+
+@keyframes charStargaze {
+  0%, 100% { transform: translateX(-6px) rotate(-2deg); }
+  45% { transform: translateX(6px) translateY(-4px) rotate(6deg); }
+  75% { transform: translateX(4px) translateY(-2px) rotate(4deg); }
+}
+
+@keyframes charHammer {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  25% { transform: translateY(-7px) rotate(-8deg); }
+  45% { transform: translateY(3px) rotate(9deg); }
+  70% { transform: translateY(-5px) rotate(-5deg); }
+}
+
+@keyframes charImpatientLean {
+  0%, 100% { transform: translateX(0px) rotate(2deg); }
+  50% { transform: translateX(10px) translateY(-3px) rotate(6deg); }
+}
+
+@keyframes charSwordSwing {
+  0%, 100% { transform: translateY(0px) rotate(-4deg) scale(1); }
+  40% { transform: translateY(-9px) rotate(8deg) scale(1.04); }
+  70% { transform: translateY(-2px) rotate(-2deg) scale(1); }
+}
+
+@keyframes charCreepRight {
+  0%, 100% { transform: translateX(-10px) translateY(3px) rotate(3deg); }
+  50% { transform: translateX(16px) translateY(0px) rotate(7deg); }
+}
+
+@keyframes charRecoil {
+  0%, 100% { transform: translateX(0px) rotate(0deg); opacity: 1; }
+  40% { transform: translateX(12px) translateY(4px) rotate(9deg); opacity: 0.85; }
+  70% { transform: translateX(6px) translateY(2px) rotate(5deg); opacity: 0.92; }
+}
+
+@keyframes charCoronationRise {
+  0%, 100% { transform: translateY(2px) scale(0.99); }
+  50% { transform: translateY(-8px) scale(1.03); }
+}
+
+@keyframes charClashLeft {
+  0%, 100% { transform: translateX(-8px) rotate(-3deg); }
+  45% { transform: translateX(14px) translateY(-5px) rotate(7deg); }
+}
+
+@keyframes charClashRight {
+  0%, 100% { transform: translateX(8px) rotate(3deg); }
+  45% { transform: translateX(-14px) translateY(-5px) rotate(-7deg); }
+}
+
+@keyframes charSorrowSway {
+  0%, 100% { transform: translateY(1px) rotate(-3deg); }
+  50% { transform: translateY(4px) rotate(3deg); }
+}
+
+@keyframes charTensePulse {
+  0%, 100% { transform: translateX(0px) scale(1); }
+  45% { transform: translateX(-3px) scale(1.02); }
+  75% { transform: translateX(3px) scale(1.01); }
+}
+
+@keyframes charKneelOath {
+  0%, 100% { transform: translateY(6px) scaleY(0.95) rotate(-2deg); }
+  55% { transform: translateY(-3px) scaleY(1.01) rotate(1deg); }
+}
+
+@keyframes charDashEscape {
+  0%, 100% { transform: translateX(-18px) translateY(0px) rotate(5deg); }
+  25% { transform: translateX(-4px) translateY(-8px) rotate(8deg); }
+  50% { transform: translateX(16px) translateY(0px) rotate(6deg); }
+  75% { transform: translateX(0px) translateY(-6px) rotate(4deg); }
+}
+
+@keyframes charPursue {
+  0%, 100% { transform: translateX(-12px) translateY(0px) rotate(4deg); }
+  50% { transform: translateX(10px) translateY(-6px) rotate(7deg); }
+}
+
+@keyframes charCrouchHide {
+  0%, 100% { transform: translateY(10px) scaleY(0.9) rotate(-2deg); }
+  50% { transform: translateY(6px) scaleY(0.94) rotate(2deg); }
+}
+
+@keyframes charAllyJoin {
+  0%, 100% { transform: translateX(12px) rotate(-3deg); }
+  50% { transform: translateX(-10px) translateY(-4px) rotate(2deg); }
+}
+
+@keyframes charCelebrate {
+  0%, 100% { transform: translateY(0px) rotate(-2deg); }
+  30% { transform: translateY(-10px) rotate(2deg); }
+  60% { transform: translateY(-3px) rotate(-1deg); }
+}
+
+@keyframes charCommandSweep {
+  0%, 100% { transform: translateX(-4px) rotate(-2deg); }
+  50% { transform: translateX(8px) translateY(-6px) rotate(5deg); }
+}
+
+@keyframes charStrideHope {
+  0%, 100% { transform: translateX(-10px) translateY(0px) rotate(2deg); }
+  33% { transform: translateX(2px) translateY(-6px) rotate(4deg); }
+  66% { transform: translateX(14px) translateY(-2px) rotate(3deg); }
+}
+
+.animate-float-slow {
+  animation: floatSlow 3.6s ease-in-out infinite;
+}
+
+.animate-sway-gentle {
+  animation: swayGentle 4s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+
+.animate-meteor {
+  animation: meteorFall 2.8s ease-in-out infinite;
+}
+
+.animate-spark {
+  animation: sparkPulse 1.3s ease-in-out infinite;
+}
+
+.animate-lightning {
+  animation: flashLightning 4.5s infinite;
+}
+
+.animate-shake-light {
+  animation: shakeLight 0.45s ease-in-out infinite;
+}
+
+.animate-sunbeam {
+  animation: sunbeamPulse 3.4s ease-in-out infinite;
+}
+
+.animate-smoke-rise {
+  animation: smokeRise 3.2s ease-out infinite;
+}
+
+.animate-fire-flicker {
+  animation: fireFlicker 0.9s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+
+.animate-spark-fly {
+  animation: sparkFly 1.9s ease-out infinite;
+}
+
+.animate-petal-fall {
+  animation: petalFall 4.8s linear infinite;
+}
+
+.animate-leaf-fall {
+  animation: leafFall 4.2s ease-in-out infinite;
+}
+
+.animate-wind-sweep {
+  animation: windSweep 3s ease-in-out infinite;
+}
+
+.animate-banner-wave {
+  animation: bannerWave 2.4s ease-in-out infinite;
+  transform-origin: left center;
+}
+
+.animate-ship-sail {
+  animation: shipSail 7.5s ease-in-out infinite;
+}
+
+.animate-cart-roll {
+  animation: cartRoll 6.5s linear infinite;
+}
+
+.animate-patrol-run {
+  animation: patrolRun 4.5s linear infinite;
+}
+
+.animate-route-dash {
+  animation: routeDash 1.8s linear infinite;
+}
+
+.animate-beacon-pulse {
+  animation: beaconPulse 2.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.animate-clash-spark {
+  animation: clashSpark 1.4s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.animate-aura-expand {
+  animation: auraExpand 2.6s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.animate-ray-rotate {
+  animation: rayRotate 14s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.animate-eye-glint {
+  animation: eyeGlint 2.8s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.animate-arrow-fly {
+  animation: arrowFly 2.2s ease-out infinite;
+}
+
+.animate-twinkle {
+  animation: twinkleStar 2.6s ease-in-out infinite;
+}
+
+.animate-char-approach-right { animation: charApproachRight 3.2s ease-in-out infinite; }
+.animate-char-gentle-bow { animation: charGentleBow 3.2s ease-in-out infinite; transform-origin: bottom center; }
+.animate-char-cradle { animation: charCradle 3.4s ease-in-out infinite; transform-origin: bottom center; }
+.animate-char-baby-rock { animation: charBabyRock 3.4s ease-in-out infinite; }
+.animate-char-stealth-peek { animation: charStealthPeek 2.8s ease-in-out infinite; }
+.animate-char-lunge-right { animation: charLungeRight 2.1s ease-in-out infinite; }
+.animate-char-zen-dodge { animation: charZenDodge 2.1s ease-in-out infinite; }
+.animate-char-royal-sway { animation: charRoyalSway 3.1s ease-in-out infinite; }
+.animate-char-march { animation: charMarch 1.8s ease-in-out infinite; }
+.animate-char-nod-regal { animation: charNodRegal 3.2s ease-in-out infinite; transform-origin: bottom center; }
+.animate-char-stargaze { animation: charStargaze 3.8s ease-in-out infinite; }
+.animate-char-hammer { animation: charHammer 1.3s ease-in-out infinite; transform-origin: bottom center; }
+.animate-char-impatient-lean { animation: charImpatientLean 2.2s ease-in-out infinite; }
+.animate-char-sword-swing { animation: charSwordSwing 2.2s ease-in-out infinite; }
+.animate-char-creep-right { animation: charCreepRight 2.6s ease-in-out infinite; }
+.animate-char-recoil { animation: charRecoil 2.6s ease-in-out infinite; }
+.animate-char-coronation-rise { animation: charCoronationRise 3.2s ease-in-out infinite; }
+.animate-char-clash-left { animation: charClashLeft 1.5s ease-in-out infinite; }
+.animate-char-clash-right { animation: charClashRight 1.5s ease-in-out infinite; }
+.animate-char-sorrow-sway { animation: charSorrowSway 2.8s ease-in-out infinite; }
+.animate-char-tense-pulse { animation: charTensePulse 2.4s ease-in-out infinite; }
+.animate-char-kneel-oath { animation: charKneelOath 3.6s ease-in-out infinite; transform-origin: bottom center; }
+.animate-char-dash-escape { animation: charDashEscape 1.9s ease-in-out infinite; }
+.animate-char-pursue { animation: charPursue 1.9s ease-in-out infinite; }
+.animate-char-crouch-hide { animation: charCrouchHide 2.8s ease-in-out infinite; transform-origin: bottom center; }
+.animate-char-ally-join { animation: charAllyJoin 3.2s ease-in-out infinite; }
+.animate-char-celebrate { animation: charCelebrate 2.1s ease-in-out infinite; }
+.animate-char-command-sweep { animation: charCommandSweep 3s ease-in-out infinite; }
+.animate-char-stride-hope { animation: charStrideHope 2.8s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .animate-sway-gentle,
+  .animate-meteor,
+  .animate-spark,
+  .animate-lightning,
+  .animate-shake-light,
+  .animate-sunbeam,
+  .animate-smoke-rise,
+  .animate-fire-flicker,
+  .animate-spark-fly,
+  .animate-petal-fall,
+  .animate-leaf-fall,
+  .animate-wind-sweep,
+  .animate-banner-wave,
+  .animate-ship-sail,
+  .animate-cart-roll,
+  .animate-patrol-run,
+  .animate-route-dash,
+  .animate-beacon-pulse,
+  .animate-clash-spark,
+  .animate-aura-expand,
+  .animate-ray-rotate,
+  .animate-eye-glint,
+  .animate-arrow-fly,
+  .animate-twinkle,
+  [class*="animate-char-"] {
+    animation: none !important;
+  }
+}
+
+/* Custom wooden scrollbar for encyclopedia lists */
+.wood-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.wood-scroll::-webkit-scrollbar-track {
+  background: #e9dcc6;
+  border-radius: 6px;
+}
+.wood-scroll::-webkit-scrollbar-thumb {
+  background: #9a6b3e;
+  border-radius: 6px;
+}
+.wood-scroll::-webkit-scrollbar-thumb:hover {
+  background: #7c522c;
+}

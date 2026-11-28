@@ -1,0 +1,8 @@
+{
+  "name": "The Rise of Nusantara: Kerajaan Singasari",
+  "description": "Game multimedia interaktif pembelajaran sejarah Kerajaan Singasari lengkap dengan cerita 23 adegan, ensiklopedia tokoh dan peninggalan, peta petualangan item pusaka, serta kuis edukatif.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,151 @@
+export type AppView = 'MENU' | 'STORY' | 'ENCYCLOPEDIA' | 'GAME';
+
+export type CharacterId =
+  | 'ken_arok'
+  | 'tunggul_ametung'
+  | 'ken_endok'
+  | 'ken_dedes'
+  | 'pertapa_lohgawe'
+  | 'empu_gandring'
+  | 'kertajaya'
+  | 'anusapati'
+  | 'tohjaya'
+  | 'ranggawuni'
+  | 'mahisa_cempaka'
+  | 'lembu_ampal'
+  | 'kertanegara'
+  | 'raden_wijaya'
+  | 'jayakatwang'
+  | 'pranaraja';
+
+export type ItemId =
+  // 8 Awesome Items (Gambar 3.4.6)
+  | 'tas_ransel'
+  | 'bulu_angin'
+  | 'kitab_pararaton'
+  | 'cincin_permata'
+  | 'daun_semanggi'
+  | 'bola_duri'
+  | 'sabuk_prajurit'
+  | 'koin_kuno'
+  // 7 Resource Items (Gambar 3.4.7)
+  | 'batangan_emas'
+  | 'batu_meteor'
+  | 'kayu_ukir'
+  | 'kitab_prasasti'
+  | 'kayu_bakar'
+  | 'tali_tambang'
+  | 'kapas_panen';
+
+export interface GameItem {
+  id: ItemId;
+  name: string;
+  category: 'Pusaka & Petualangan' | 'Sumber Daya Kerajaan';
+  sourceFigure: 'Asset Game 1' | 'Asset Game 2';
+  description: string;
+  historicalLink: string;
+  gameplayEffect: string;
+  usableInQuiz: boolean;
+}
+
+export interface StoryScene {
+  id: number;
+  title: string;
+  era: string;
+  narration: string;
+  visualNote: string;
+  audioCue: string;
+  mood: 'mystery' | 'joy' | 'battle' | 'dark' | 'royal' | 'hope';
+  characters: CharacterId[];
+  hotspot?: {
+    label: string;
+    detailTitle: string;
+    detailText: string;
+    rewardItemId?: ItemId;
+  };
+}
+
+export interface CharacterEntry {
+  id: CharacterId;
+  name: string;
+  role: 'Raja' | 'Tokoh';
+  reign?: string;
+  titleGelar?: string;
+  summary: string;
+  trait: string;
+  wiseQuote: string;
+}
+
+export interface ArtifactEntry {
+  id: string;
+  name: string;
+  location: string;
+  year: string;
+  pages: string[];
+  visualType:
+    | 'candi_singasari'
+    | 'dwarapala'
+    | 'pradnyaparamitha'
+    | 'bhairawa'
+    | 'durga'
+    | 'ganesha'
+    | 'joko_dolog'
+    | 'candi_kidal'
+    | 'relief_garuda'
+    | 'keris_gandring';
+}
+
+export interface LifeAspectEntry {
+  id: 'ekonomi' | 'sosial' | 'budaya_agama' | 'politik';
+  name: string;
+  headline: string;
+  paragraphs: string[];
+  keyHighlights: string[];
+}
+
+export interface QuizQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+  hint: string;
+}
+
+export type StageType = 'QUIZ' | 'FORGE' | 'TIMELINE' | 'MATCH_ARTIFACT' | 'STRATEGY';
+
+export interface MapStage {
+  id: number;
+  title: string;
+  subtitle: string;
+  location: string;
+  type: StageType;
+  coords: { x: number; y: number }; // percentage on adventure map
+  intro: string;
+  rewardItems: ItemId[];
+  recommendedItem?: ItemId;
+  questions?: QuizQuestion[];
+}
+
+export interface VoiceProfile {
+  voiceName: 'Zephyr' | 'Kore' | 'Puck' | 'Charon' | 'Fenrir';
+  stylePrompt: string;
+  summary: string;
+}
+
+export interface AudioSettings {
+  bgmEnabled: boolean;
+  sfxEnabled: boolean;
+  narrationEnabled: boolean;
+  narrationSource: 'ai' | 'browser';
+  volume: number;
+}
+
+export interface PlayerProgress {
+  completedScenes: number[];
+  discoveredHotspots: number[];
+  completedStages: number[];
+  stageScores: Record<number, number>;
+  inventory: Partial<Record<ItemId, number>>;
+  totalPoints: number;
+}
