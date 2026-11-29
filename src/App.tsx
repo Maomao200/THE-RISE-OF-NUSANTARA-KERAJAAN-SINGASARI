@@ -211,6 +211,9 @@ export default function App() {
       }
       return `Server merespons status HTTP ${res.status}`;
     }
+    if (res.status === 404) {
+      return 'Server API (/api/leaderboard) tidak ditemukan (HTTP 404). Aplikasi kemungkinan dibuka dari link statis (Share Preview) yang belum menjalankan backend server; gunakan Preview Editor atau Deploy App agar database Supabase aktif.';
+    }
     if (res.ok) {
       return 'Server mengembalikan halaman non-JSON (backend API belum aktif)';
     }
