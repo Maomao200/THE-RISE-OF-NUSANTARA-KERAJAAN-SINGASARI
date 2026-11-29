@@ -1,16 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AdventureGameMode } from './components/AdventureGameMode';
 import { EncyclopediaMode } from './components/EncyclopediaMode';
 import { GuideModal } from './components/GuideModal';
 import { HistoryStoryMode } from './components/HistoryStoryMode';
+import { LeaderboardMode } from './components/LeaderboardMode';
 import { MainMenu } from './components/MainMenu';
+import { PlayerRegistrationModal } from './components/PlayerRegistrationModal';
 import { SettingsModal } from './components/SettingsModal';
-import { AppView, AudioSettings, ItemId, PlayerProgress } from './types/game';
+import { AppView, AudioSettings, ItemId, LeaderboardEntry, PlayerProfile, PlayerProgress } from './types/game';
 import { audioEngine } from './utils/audio';
 
 const STORAGE_KEY = 'rise_of_nusantara_singasari_v1';
 const AUDIO_STORAGE_KEY = 'rise_of_nusantara_audio_v1';
 const VOICE_PROFILE_STORAGE_KEY = 'rise_of_nusantara_voice_profile_v1';
+const PLAYER_PROFILE_STORAGE_KEY = 'rise_of_nusantara_player_v1';
+const LEADERBOARD_CACHE_KEY = 'rise_of_nusantara_leaderboard_cache_v1';
 
 const INITIAL_PROGRESS: PlayerProgress = {
   completedScenes: [],
@@ -31,10 +35,51 @@ const INITIAL_AUDIO_SETTINGS: AudioSettings = {
   volume: 0.65,
 };
 
+function buildPlayerId(nama: string, noAbsen: string, kelas: string): string {
+  return `${kelas.trim().toLowerCase()}__${noAbsen.trim().toLowerCase()}__${nama.trim().toLowerCase().replace(/\s+/g, '_')}`;
+}
+
 export default function App() {
   const [view, setView] = useState<AppView>('MENU');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [switchPlayerOpen, setSwitchPlayerOpen] = useState(false);
+
+  const [playerProfile, setPlayerProfile] = useState<PlayerProfile | null>(() => {
+    try {
+      const saved = localStorage.getItem(PLAYER_PROFILE_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<PlayerProfile>;
+        if (parsed.nama && parsed.noAbsen && parsed.kelas) {
+          return {
+            id: parsed.id || buildPlayerId(parsed.nama, parsed.noAbsen, parsed.kelas),
+            nama: parsed.nama,
+            noAbsen: parsed.noAbsen,
+            kelas: parsed.kelas,
+            createdAt: parsed.createdAt || new Date().toISOString(),
+          };
+        }
+      }
+    } catch {
+      // Ignore storage read issues
+    }
+    return null;
+  });
+
+  const [leaderboardEntries, setLeaderboardEntries] = useState<LeaderboardEntry[]>(() => {
+    try {
+      const cached = localStorage.getItem(LEADERBOARD_CACHE_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // Ignore storage read issues
+    }
+    return [];
+  });
+  const [leaderboardLoading, setLeaderboardLoading] = useState(false);
+  const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
 
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(() => {
     try {
@@ -103,9 +148,122 @@ export default function App() {
       .catch(() => {});
   }, []);
 
+  const fetchLeaderboard = useCallback(async () => {
+    setLeaderboardLoading(true);
+    setLeaderboardError(null);
+    try {
+      const res = await fetch('/api/leaderboard');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = (await res.json()) as { entries?: LeaderboardEntry[] };
+      if (Array.isArray(data.entries)) {
+        setLeaderboardEntries(data.entries);
+        try {
+          localStorage.setItem(LEADERBOARD_CACHE_KEY, JSON.stringify(data.entries));
+        } catch {
+          // Ignore cache write errors
+        }
+      }
+    } catch {
+      setLeaderboardError('Menampilkan data ranking tersimpan (gagal terhubung ke server).');
+    } finally {
+      setLeaderboardLoading(false);
+    }
+  }, []);
+
+  const syncPlayerToLeaderboard = useCallback(
+    async (profile: PlayerProfile, currentProgress: PlayerProgress) => {
+      const payload = {
+        id: profile.id,
+        nama: profile.nama,
+        noAbsen: profile.noAbsen,
+        kelas: profile.kelas,
+        totalPoints: currentProgress.totalPoints,
+        completedStagesCount: currentProgress.completedStages.length,
+        completedScenesCount: currentProgress.completedScenes.length,
+        collectedItemsCount: Object.keys(currentProgress.inventory).length,
+      };
+
+      try {
+        const res = await fetch('/api/leaderboard', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { entries?: LeaderboardEntry[] };
+        if (Array.isArray(data.entries)) {
+          setLeaderboardEntries(data.entries);
+          try {
+            localStorage.setItem(LEADERBOARD_CACHE_KEY, JSON.stringify(data.entries));
+          } catch {
+            // Ignore cache write errors
+          }
+        }
+      } catch {
+        // Offline fallback: update local cached leaderboard gracefully
+        setLeaderboardEntries((prev) => {
+          const entry: LeaderboardEntry = {
+            ...payload,
+            updatedAt: new Date().toISOString(),
+          };
+          const idx = prev.findIndex((p) => p.id === entry.id);
+          const next = idx >= 0 ? prev.map((p, i) => (i === idx ? entry : p)) : [...prev, entry];
+          next.sort((a, b) => b.totalPoints - a.totalPoints);
+          return next;
+        });
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    fetchLeaderboard();
+  }, [fetchLeaderboard]);
+
+  useEffect(() => {
+    if (!playerProfile) return;
+    syncPlayerToLeaderboard(playerProfile, progress);
+  }, [playerProfile, progress, syncPlayerToLeaderboard]);
+
+  const handleSavePlayerProfile = (data: { nama: string; noAbsen: string; kelas: string }) => {
+    const nextId = buildPlayerId(data.nama, data.noAbsen, data.kelas);
+    const isDifferentPlayer = Boolean(playerProfile && playerProfile.id !== nextId);
+
+    const nextProfile: PlayerProfile = {
+      id: nextId,
+      nama: data.nama,
+      noAbsen: data.noAbsen,
+      kelas: data.kelas,
+      createdAt: new Date().toISOString(),
+    };
+
+    try {
+      localStorage.setItem(PLAYER_PROFILE_STORAGE_KEY, JSON.stringify(nextProfile));
+    } catch {
+      // Ignore storage write errors
+    }
+
+    if (isDifferentPlayer) {
+      setProgress(INITIAL_PROGRESS);
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
+    setPlayerProfile(nextProfile);
+    setSwitchPlayerOpen(false);
+  };
+
   const handleNavigate = (nextView: AppView) => {
+    if (!playerProfile) return;
     audioEngine.playSfx('click');
     audioEngine.stopNarration();
+    audioEngine.stopTenseAmbience();
+    if (nextView === 'LEADERBOARD') {
+      fetchLeaderboard();
+    }
     setView(nextView);
   };
 
@@ -180,6 +338,11 @@ export default function App() {
             audioEngine.playSfx('click');
             setGuideOpen(true);
           }}
+          onSwitchPlayer={() => {
+            audioEngine.playSfx('click');
+            setSwitchPlayerOpen(true);
+          }}
+          playerProfile={playerProfile}
           progress={progress}
           bgmEnabled={audioSettings.bgmEnabled}
           onToggleBgm={() => {
@@ -214,6 +377,26 @@ export default function App() {
           onCompleteStage={handleCompleteStage}
         />
       )}
+
+      {view === 'LEADERBOARD' && (
+        <LeaderboardMode
+          onBackMenu={() => handleNavigate('MENU')}
+          onGoToGame={() => handleNavigate('GAME')}
+          entries={leaderboardEntries}
+          currentPlayer={playerProfile}
+          loading={leaderboardLoading}
+          error={leaderboardError}
+          onRefresh={fetchLeaderboard}
+        />
+      )}
+
+      <PlayerRegistrationModal
+        open={!playerProfile || switchPlayerOpen}
+        initialProfile={switchPlayerOpen ? null : playerProfile}
+        allowCancel={Boolean(playerProfile)}
+        onCancel={() => setSwitchPlayerOpen(false)}
+        onSubmit={handleSavePlayerProfile}
+      />
 
       <SettingsModal
         open={settingsOpen}

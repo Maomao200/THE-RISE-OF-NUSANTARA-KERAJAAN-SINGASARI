@@ -328,6 +328,133 @@
   66% { transform: translateX(14px) translateY(-2px) rotate(3deg); }
 }
 
+@keyframes tearDropLeft {
+  0% { transform: translate(0px, 0px) scale(0.7); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translate(-11px, 14px) scale(1.1); opacity: 0; }
+}
+
+@keyframes tearDropRight {
+  0% { transform: translate(0px, 0px) scale(0.7); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translate(11px, 14px) scale(1.1); opacity: 0; }
+}
+
+@keyframes cryWave {
+  0% { transform: scale(0.8); opacity: 0; }
+  35% { opacity: 0.95; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+
+@keyframes slashArc {
+  0%, 100% { transform: scale(0.75) rotate(-14deg); opacity: 0; }
+  30% { opacity: 1; }
+  55% { transform: scale(1.12) rotate(8deg); opacity: 0.95; }
+  80% { opacity: 0; }
+}
+
+@keyframes battleVignette {
+  0%, 100% { opacity: 0.18; }
+  50% { opacity: 0.48; }
+}
+
+@keyframes charStabThrust {
+  0%, 100% { transform: translateX(-8px) translateY(0px) rotate(-2deg); }
+  25% { transform: translateX(-14px) translateY(2px) rotate(-5deg); }
+  48%, 62% { transform: translateX(26px) translateY(-3px) rotate(9deg); }
+  85% { transform: translateX(0px) translateY(0px) rotate(0deg); }
+}
+
+@keyframes charStabRecoil {
+  0%, 38%, 100% { transform: translateX(0px) translateY(0px) rotate(0deg); filter: brightness(1); }
+  50%, 66% { transform: translateX(14px) translateY(6px) rotate(13deg); filter: brightness(1.15); }
+  85% { transform: translateX(4px) translateY(2px) rotate(4deg); filter: brightness(1); }
+}
+
+@keyframes stabStrikeFlash {
+  0%, 40%, 72%, 100% { transform: scale(0.4); opacity: 0; }
+  50%, 58% { transform: scale(1.25); opacity: 1; }
+}
+
+@keyframes lightningSkyFlash {
+  0%, 84%, 100% { opacity: 0; }
+  86%, 91% { opacity: 0.34; }
+  88% { opacity: 0.08; }
+}
+
+/* Expressive Character Arm & Hand Motion Keyframes */
+@keyframes armLeftGentle {
+  0%, 100% { transform: rotate(4deg); }
+  50% { transform: rotate(-16deg); }
+}
+
+@keyframes armRightGentle {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(16deg); }
+}
+
+@keyframes armLeftBattle {
+  0%, 100% { transform: rotate(12deg); }
+  45% { transform: rotate(-30deg); }
+}
+
+@keyframes armRightBattle {
+  0%, 100% { transform: rotate(-10deg); }
+  45% { transform: rotate(28deg); }
+}
+
+@keyframes armLeftCelebrate {
+  0%, 100% { transform: rotate(16deg); }
+  50% { transform: rotate(42deg); }
+}
+
+@keyframes armRightCelebrate {
+  0%, 100% { transform: rotate(-16deg); }
+  50% { transform: rotate(-42deg); }
+}
+
+@keyframes armLeftStealth {
+  0%, 100% { transform: rotate(2deg); }
+  50% { transform: rotate(-18deg); }
+}
+
+@keyframes armRightStealth {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(14deg); }
+}
+
+@keyframes armLeftForge {
+  0%, 100% { transform: rotate(8deg); }
+  35% { transform: rotate(34deg); }
+  55% { transform: rotate(-20deg); }
+}
+
+@keyframes armRightForge {
+  0%, 100% { transform: rotate(-6deg); }
+  40% { transform: rotate(22deg); }
+}
+
+@keyframes armCradleRock {
+  0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+  50% { transform: translateY(-2.5px) rotate(2deg); }
+}
+
+@keyframes propHammerSwing {
+  0%, 100% { transform: rotate(0deg); }
+  30% { transform: rotate(24deg) translateY(-3px); }
+  55% { transform: rotate(-28deg) translateY(4px); }
+}
+
+@keyframes propKerisRaise {
+  0%, 100% { transform: rotate(-6deg) translateY(0px); }
+  50% { transform: rotate(14deg) translateY(-4px); }
+}
+
+@keyframes propKerisThrust {
+  0%, 100% { transform: translateX(0px) rotate(0deg); }
+  48%, 62% { transform: translateX(7px) rotate(4deg); }
+}
+
 .animate-float-slow {
   animation: floatSlow 3.6s ease-in-out infinite;
 }
@@ -347,6 +474,10 @@
 
 .animate-lightning {
   animation: flashLightning 4.5s infinite;
+}
+
+.animate-lightning-sky {
+  animation: lightningSkyFlash 4.5s infinite;
 }
 
 .animate-shake-light {
@@ -441,6 +572,12 @@
   animation: twinkleStar 2.6s ease-in-out infinite;
 }
 
+.animate-tear-left { animation: tearDropLeft 1.15s ease-out infinite; }
+.animate-tear-right { animation: tearDropRight 1.15s ease-out infinite; }
+.animate-cry-wave { animation: cryWave 1.3s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.animate-slash-arc { animation: slashArc 1.35s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.animate-battle-vignette { animation: battleVignette 1.5s ease-in-out infinite; }
+
 .animate-char-approach-right { animation: charApproachRight 3.2s ease-in-out infinite; }
 .animate-char-gentle-bow { animation: charGentleBow 3.2s ease-in-out infinite; transform-origin: bottom center; }
 .animate-char-cradle { animation: charCradle 3.4s ease-in-out infinite; transform-origin: bottom center; }
@@ -457,6 +594,9 @@
 .animate-char-sword-swing { animation: charSwordSwing 2.2s ease-in-out infinite; }
 .animate-char-creep-right { animation: charCreepRight 2.6s ease-in-out infinite; }
 .animate-char-recoil { animation: charRecoil 2.6s ease-in-out infinite; }
+.animate-char-stab-thrust { animation: charStabThrust 2.2s ease-in-out infinite; }
+.animate-char-stab-recoil { animation: charStabRecoil 2.2s ease-in-out infinite; }
+.animate-stab-strike { animation: stabStrikeFlash 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .animate-char-coronation-rise { animation: charCoronationRise 3.2s ease-in-out infinite; }
 .animate-char-clash-left { animation: charClashLeft 1.5s ease-in-out infinite; }
 .animate-char-clash-right { animation: charClashRight 1.5s ease-in-out infinite; }
@@ -471,12 +611,85 @@
 .animate-char-command-sweep { animation: charCommandSweep 3s ease-in-out infinite; }
 .animate-char-stride-hope { animation: charStrideHope 2.8s ease-in-out infinite; }
 
+.animate-arm-left-normal {
+  transform-box: view-box;
+  transform-origin: 37px 70px;
+  animation: armLeftGentle 2.2s ease-in-out infinite;
+}
+.animate-arm-right-normal {
+  transform-box: view-box;
+  transform-origin: 83px 70px;
+  animation: armRightGentle 2.2s ease-in-out infinite;
+  animation-delay: 0.35s;
+}
+.animate-arm-left-battle {
+  transform-box: view-box;
+  transform-origin: 37px 70px;
+  animation: armLeftBattle 1.3s ease-in-out infinite;
+}
+.animate-arm-right-battle {
+  transform-box: view-box;
+  transform-origin: 83px 70px;
+  animation: armRightBattle 1.3s ease-in-out infinite;
+  animation-delay: 0.2s;
+}
+.animate-arm-left-celebrate {
+  transform-box: view-box;
+  transform-origin: 37px 70px;
+  animation: armLeftCelebrate 1.6s ease-in-out infinite;
+}
+.animate-arm-right-celebrate {
+  transform-box: view-box;
+  transform-origin: 83px 70px;
+  animation: armRightCelebrate 1.6s ease-in-out infinite;
+  animation-delay: 0.25s;
+}
+.animate-arm-left-stealth {
+  transform-box: view-box;
+  transform-origin: 37px 70px;
+  animation: armLeftStealth 2.4s ease-in-out infinite;
+}
+.animate-arm-right-stealth {
+  transform-box: view-box;
+  transform-origin: 83px 70px;
+  animation: armRightStealth 2.4s ease-in-out infinite;
+  animation-delay: 0.4s;
+}
+.animate-arm-left-forge {
+  transform-box: view-box;
+  transform-origin: 37px 70px;
+  animation: armLeftForge 1.3s ease-in-out infinite;
+}
+.animate-arm-right-forge {
+  transform-box: view-box;
+  transform-origin: 83px 70px;
+  animation: armRightForge 1.3s ease-in-out infinite;
+}
+.animate-arm-cradle {
+  transform-box: view-box;
+  transform-origin: 75px 78px;
+  animation: armCradleRock 2.1s ease-in-out infinite;
+}
+.animate-prop-hammer {
+  transform-origin: 8px 28px;
+  animation: propHammerSwing 1.3s ease-in-out infinite;
+}
+.animate-prop-keris-raise {
+  transform-origin: 6px 50px;
+  animation: propKerisRaise 2.2s ease-in-out infinite;
+}
+.animate-prop-keris-thrust {
+  transform-origin: 4px 24px;
+  animation: propKerisThrust 2.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-float-slow,
   .animate-sway-gentle,
   .animate-meteor,
   .animate-spark,
   .animate-lightning,
+  .animate-lightning-sky,
   .animate-shake-light,
   .animate-sunbeam,
   .animate-smoke-rise,
@@ -497,6 +710,17 @@
   .animate-eye-glint,
   .animate-arrow-fly,
   .animate-twinkle,
+  .animate-tear-left,
+  .animate-tear-right,
+  .animate-cry-wave,
+  .animate-slash-arc,
+  .animate-battle-vignette,
+  .animate-stab-strike,
+  .animate-arm-cradle,
+  .animate-prop-hammer,
+  .animate-prop-keris-raise,
+  .animate-prop-keris-thrust,
+  [class*="animate-arm-"],
   [class*="animate-char-"] {
     animation: none !important;
   }

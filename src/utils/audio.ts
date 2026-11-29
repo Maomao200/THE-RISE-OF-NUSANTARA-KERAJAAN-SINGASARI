@@ -11,6 +11,8 @@ export interface NarrationState {
 class NusantaraAudioEngine {
   private ctx: AudioContext | null = null;
   private bgmTimer: number | null = null;
+  private tenseTimer: number | null = null;
+  private tenseIntroTimer: number | null = null;
   private stepIndex = 0;
   private currentAudio: HTMLAudioElement | null = null;
   private currentObjectUrl: string | null = null;
@@ -84,6 +86,9 @@ class NusantaraAudioEngine {
     if (!next.narrationEnabled) {
       this.stopNarration();
     }
+    if (!next.sfxEnabled) {
+      this.stopTenseAmbience();
+    }
   }
 
   public startBgm() {
@@ -145,7 +150,19 @@ class NusantaraAudioEngine {
   }
 
   public playSfx(
-    type: 'click' | 'collect' | 'correct' | 'wrong' | 'sword' | 'forge' | 'meteor' | 'victory' | 'wind'
+    type:
+      | 'click'
+      | 'collect'
+      | 'correct'
+      | 'wrong'
+      | 'sword'
+      | 'forge'
+      | 'meteor'
+      | 'victory'
+      | 'wind'
+      | 'baby_cry'
+      | 'thunder'
+      | 'tension'
   ) {
     if (!this.settings.sfxEnabled) return;
     const ctx = this.ensureContext();
@@ -166,6 +183,22 @@ class NusantaraAudioEngine {
       gain.connect(ctx.destination);
       osc.start(now);
       osc.stop(now + 0.09);
+    } else if (type === 'baby_cry') {
+      [0, 0.36].forEach((offset) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(560, now + offset);
+        osc.frequency.exponentialRampToValueAtTime(740, now + offset + 0.09);
+        osc.frequency.exponentialRampToValueAtTime(510, now + offset + 0.28);
+        gain.gain.setValueAtTime(0.001, now + offset);
+        gain.gain.linearRampToValueAtTime(vol * 0.48, now + offset + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.3);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.31);
+      });
     } else if (type === 'collect' || type === 'correct') {
       [523.25, 659.25, 783.99].forEach((freq, i) => {
         const osc = ctx.createOscillator();
@@ -241,6 +274,129 @@ class NusantaraAudioEngine {
         osc.start(now + i * 0.1);
         osc.stop(now + i * 0.1 + 0.46);
       });
+    } else if (type === 'thunder') {
+      // Initial sharp lightning crackle + deep rolling thunder rumble
+      const bufferSize = Math.floor(ctx.sampleRate * 1.45);
+      const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const output = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        output[i] = Math.random() * 2 - 1;
+      }
+
+      const crack = ctx.createBufferSource();
+      crack.buffer = noiseBuffer;
+      const crackFilter = ctx.createBiquadFilter();
+      crackFilter.type = 'bandpass';
+      crackFilter.frequency.setValueAtTime(1600, now);
+      crackFilter.Q.setValueAtTime(1.1, now);
+      const crackGain = ctx.createGain();
+      crackGain.gain.setValueAtTime(vol * 0.72, now);
+      crackGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      crack.connect(crackFilter);
+      crackFilter.connect(crackGain);
+      crackGain.connect(ctx.destination);
+      crack.start(now);
+      crack.stop(now + 0.24);
+
+      const rumble = ctx.createBufferSource();
+      rumble.buffer = noiseBuffer;
+      const rumbleFilter = ctx.createBiquadFilter();
+      rumbleFilter.type = 'lowpass';
+      rumbleFilter.frequency.setValueAtTime(480, now + 0.05);
+      rumbleFilter.frequency.exponentialRampToValueAtTime(85, now + 1.4);
+      const rumbleGain = ctx.createGain();
+      rumbleGain.gain.setValueAtTime(0.001, now);
+      rumbleGain.gain.linearRampToValueAtTime(vol * 0.65, now + 0.12);
+      rumbleGain.gain.exponentialRampToValueAtTime(0.001, now + 1.42);
+      rumble.connect(rumbleFilter);
+      rumbleFilter.connect(rumbleGain);
+      rumbleGain.connect(ctx.destination);
+      rumble.start(now);
+      rumble.stop(now + 1.45);
+
+      const subOsc = ctx.createOscillator();
+      const subGain = ctx.createGain();
+      subOsc.type = 'triangle';
+      subOsc.frequency.setValueAtTime(88, now + 0.06);
+      subOsc.frequency.exponentialRampToValueAtTime(36, now + 1.15);
+      subGain.gain.setValueAtTime(0.001, now);
+      subGain.gain.linearRampToValueAtTime(vol * 0.42, now + 0.12);
+      subGain.gain.exponentialRampToValueAtTime(0.001, now + 1.2);
+      subOsc.connect(subGain);
+      subGain.connect(ctx.destination);
+      subOsc.start(now + 0.04);
+      subOsc.stop(now + 1.22);
+    } else if (type === 'tension') {
+      // Suspenseful low minor-second chord + heartbeat pulse
+      [73.42, 77.78, 110.0].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = idx === 2 ? 'triangle' : 'sawtooth';
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(420, now);
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(vol * (idx === 2 ? 0.34 : 0.2), now + 0.18);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 1.35);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 1.38);
+      });
+
+      // Double heartbeat thump
+      [0, 0.24].forEach((offset) => {
+        const beatOsc = ctx.createOscillator();
+        const beatGain = ctx.createGain();
+        beatOsc.type = 'sine';
+        beatOsc.frequency.setValueAtTime(64, now + offset);
+        beatOsc.frequency.exponentialRampToValueAtTime(38, now + offset + 0.16);
+        beatGain.gain.setValueAtTime(0.001, now + offset);
+        beatGain.gain.linearRampToValueAtTime(vol * 0.48, now + offset + 0.03);
+        beatGain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.18);
+        beatOsc.connect(beatGain);
+        beatGain.connect(ctx.destination);
+        beatOsc.start(now + offset);
+        beatOsc.stop(now + offset + 0.2);
+      });
+    }
+  }
+
+  public startTenseAmbience(withThunder: boolean) {
+    this.stopTenseAmbience();
+    if (!this.settings.sfxEnabled) return;
+
+    this.playSfx('tension');
+    if (withThunder) {
+      this.tenseIntroTimer = window.setTimeout(() => {
+        if (this.settings.sfxEnabled) {
+          this.playSfx('thunder');
+        }
+      }, 320);
+    }
+
+    let pulseStep = 0;
+    this.tenseTimer = window.setInterval(() => {
+      if (!this.settings.sfxEnabled) return;
+      pulseStep++;
+      if (withThunder && pulseStep % 2 === 1) {
+        this.playSfx('thunder');
+      } else {
+        this.playSfx('tension');
+      }
+    }, 5200);
+  }
+
+  public stopTenseAmbience() {
+    if (this.tenseIntroTimer !== null) {
+      window.clearTimeout(this.tenseIntroTimer);
+      this.tenseIntroTimer = null;
+    }
+    if (this.tenseTimer !== null) {
+      window.clearInterval(this.tenseTimer);
+      this.tenseTimer = null;
     }
   }
 

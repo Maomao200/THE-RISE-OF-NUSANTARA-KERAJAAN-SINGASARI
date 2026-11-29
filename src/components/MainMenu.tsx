@@ -1,6 +1,6 @@
 import React from 'react';
-import { BookOpen, Compass, Gamepad2, HelpCircle, Settings, Volume2 } from 'lucide-react';
-import { AppView, PlayerProgress } from '../types/game';
+import { BookOpen, Compass, Gamepad2, HelpCircle, Settings, Trophy, UserCheck, Volume2 } from 'lucide-react';
+import { AppView, PlayerProfile, PlayerProgress } from '../types/game';
 import { GameItemIcon } from './svg/GameItemIcon';
 import { GAME_ITEMS } from '../data/singasariData';
 
@@ -8,6 +8,8 @@ interface MainMenuProps {
   onNavigate: (view: AppView) => void;
   onOpenSettings: () => void;
   onOpenGuide: () => void;
+  onSwitchPlayer: () => void;
+  playerProfile: PlayerProfile | null;
   progress: PlayerProgress;
   bgmEnabled: boolean;
   onToggleBgm: () => void;
@@ -17,6 +19,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onNavigate,
   onOpenSettings,
   onOpenGuide,
+  onSwitchPlayer,
+  playerProfile,
   progress,
   bgmEnabled,
   onToggleBgm,
@@ -30,7 +34,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         <span className="font-display text-sm sm:text-base lg:text-lg font-bold text-[#3d2817] whitespace-nowrap shrink-0">
           The Rise of Nusantara : Kerajaan Singasari
         </span>
-        <nav className="hidden md:flex items-center gap-6 text-sm font-semibold text-[#5c3d24]">
+        <nav className="hidden md:flex items-center gap-5 text-sm font-semibold text-[#5c3d24]">
           <button
             type="button"
             onClick={() => onNavigate('STORY')}
@@ -51,6 +55,13 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             className="hover:text-[#b45309] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             Permainan
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('LEADERBOARD')}
+            className="hover:text-[#b45309] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Papan Ranking
           </button>
           <button
             type="button"
@@ -115,7 +126,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                 {/* Scroll top & bottom wooden rollers */}
                 <div className="h-3.5 -mt-8 mb-5 mx-2 rounded-full bg-[#6b4226] border-2 border-[#3d2817] shadow" />
 
-                <div className="text-center mb-5">
+                <div className="text-center mb-4">
                   <p className="text-xs font-bold uppercase tracking-widest text-[#854d0e]">
                     Media Pembelajaran Interaktif
                   </p>
@@ -124,11 +135,30 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   </h2>
                 </div>
 
-                <div className="space-y-3">
+                {/* Active Player Strip */}
+                {playerProfile && (
+                  <div className="mb-4 pb-3 border-b border-[#d6c29f] flex items-center justify-between gap-2 text-xs text-[#432c19]">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <UserCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+                      <span className="font-semibold truncate">
+                        {playerProfile.nama} · Absen {playerProfile.noAbsen} · Kelas {playerProfile.kelas}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onSwitchPlayer}
+                      className="px-2.5 py-1 rounded-lg bg-[#e6d3b1] hover:bg-[#dac399] text-[#2b1d12] font-bold whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      Ganti Pemain
+                    </button>
+                  </div>
+                )}
+
+                <div className="space-y-2.5">
                   <button
                     type="button"
                     onClick={() => onNavigate('STORY')}
-                    className="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#b45309] to-[#d97706] text-white font-display text-lg font-semibold shadow-md hover:brightness-105 active:scale-[0.99] transition-all flex items-center justify-between cursor-pointer"
+                    className="w-full py-3 px-5 rounded-xl bg-gradient-to-r from-[#b45309] to-[#d97706] text-white font-display text-lg font-semibold shadow-md hover:brightness-105 active:scale-[0.99] transition-all flex items-center justify-between cursor-pointer"
                   >
                     <span className="flex items-center gap-3">
                       <BookOpen className="w-5 h-5" />
@@ -140,7 +170,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigate('ENCYCLOPEDIA')}
-                    className="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#047857] to-[#059669] text-white font-display text-lg font-semibold shadow-md hover:brightness-105 active:scale-[0.99] transition-all flex items-center justify-between cursor-pointer"
+                    className="w-full py-3 px-5 rounded-xl bg-gradient-to-r from-[#047857] to-[#059669] text-white font-display text-lg font-semibold shadow-md hover:brightness-105 active:scale-[0.99] transition-all flex items-center justify-between cursor-pointer"
                   >
                     <span className="flex items-center gap-3">
                       <Compass className="w-5 h-5" />
@@ -152,7 +182,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigate('GAME')}
-                    className="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#1d4ed8] to-[#2563eb] text-white font-display text-lg font-semibold shadow-md hover:brightness-105 active:scale-[0.99] transition-all flex items-center justify-between cursor-pointer"
+                    className="w-full py-3 px-5 rounded-xl bg-gradient-to-r from-[#1d4ed8] to-[#2563eb] text-white font-display text-lg font-semibold shadow-md hover:brightness-105 active:scale-[0.99] transition-all flex items-center justify-between cursor-pointer"
                   >
                     <span className="flex items-center gap-3">
                       <Gamepad2 className="w-5 h-5" />
@@ -160,10 +190,24 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                     </span>
                     <span className="text-xs font-sans bg-black/20 px-2.5 py-1 rounded-md">8 Pos Misi</span>
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('LEADERBOARD')}
+                    className="w-full py-3 px-5 rounded-xl bg-gradient-to-r from-[#9f1239] to-[#be123c] text-white font-display text-lg font-semibold shadow-md hover:brightness-105 active:scale-[0.99] transition-all flex items-center justify-between cursor-pointer"
+                  >
+                    <span className="flex items-center gap-3">
+                      <Trophy className="w-5 h-5" />
+                      <span>Leaderboard · Papan Ranking</span>
+                    </span>
+                    <span className="text-xs font-sans bg-black/20 px-2.5 py-1 rounded-md font-mono-num">
+                      {progress.totalPoints} Poin
+                    </span>
+                  </button>
                 </div>
 
                 {/* Quick Utility Row */}
-                <div className="mt-5 pt-4 border-t border-[#d6c29f] flex flex-wrap items-center justify-between gap-2">
+                <div className="mt-4 pt-4 border-t border-[#d6c29f] flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={onToggleBgm}

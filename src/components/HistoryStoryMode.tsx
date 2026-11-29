@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  CloudLightning,
   Grid,
   Home,
   Loader2,
@@ -28,6 +29,9 @@ interface HistoryStoryModeProps {
   narrationEnabled: boolean;
 }
 
+const TENSE_SCENE_IDS = new Set([4, 8, 10, 12, 13, 14, 15, 16, 17, 18, 19, 22]);
+const LIGHTNING_SCENE_IDS = new Set([8, 10, 12, 13, 14, 15, 16, 19, 22]);
+
 export const HistoryStoryMode: React.FC<HistoryStoryModeProps> = ({
   onBackMenu,
   onGoToGame,
@@ -45,18 +49,27 @@ export const HistoryStoryMode: React.FC<HistoryStoryModeProps> = ({
 
   const isEpilogue = currentIndex >= STORY_SCENES.length;
   const activeScene = !isEpilogue ? STORY_SCENES[currentIndex] : null;
+  const isTenseScene = activeScene ? TENSE_SCENE_IDS.has(activeScene.id) : false;
+  const hasLightning = activeScene ? LIGHTNING_SCENE_IDS.has(activeScene.id) : false;
 
   useEffect(() => {
     const unsub = audioEngine.subscribeNarration(setNarrationState);
     return () => {
       unsub();
       audioEngine.stopNarration();
+      audioEngine.stopTenseAmbience();
     };
   }, []);
 
   useEffect(() => {
     if (activeScene) {
       onMarkSceneComplete(activeScene.id);
+      if (TENSE_SCENE_IDS.has(activeScene.id)) {
+        audioEngine.startTenseAmbience(LIGHTNING_SCENE_IDS.has(activeScene.id));
+      } else {
+        audioEngine.stopTenseAmbience();
+      }
+
       if (narrationEnabled) {
         audioEngine.speak(
           `${activeScene.title}. ${activeScene.narration}`,
@@ -64,13 +77,17 @@ export const HistoryStoryMode: React.FC<HistoryStoryModeProps> = ({
           `Rekaman Narator · Adegan ${activeScene.id}`
         );
       }
-    } else if (isEpilogue && narrationEnabled) {
-      audioEngine.speak(
-        'Dari Ken Arok hingga runtuhnya Singasari, kita belajar bahwa kekuasaan, ambisi, dan kebijaksanaan menentukan sejarah.'
-      );
+    } else {
+      audioEngine.stopTenseAmbience();
+      if (isEpilogue && narrationEnabled) {
+        audioEngine.speak(
+          'Dari Ken Arok hingga runtuhnya Singasari, kita belajar bahwa kekuasaan, ambisi, dan kebijaksanaan menentukan sejarah.'
+        );
+      }
     }
     return () => {
       audioEngine.stopNarration();
+      audioEngine.stopTenseAmbience();
     };
   }, [currentIndex, narrationEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -94,6 +111,7 @@ export const HistoryStoryMode: React.FC<HistoryStoryModeProps> = ({
     if (!activeScene?.hotspot) return;
     if (activeScene.id === 7) audioEngine.playSfx('meteor');
     else if (activeScene.id === 8) audioEngine.playSfx('forge');
+    else if (activeScene.id === 10 || activeScene.id === 14 || activeScene.id === 15) audioEngine.playSfx('thunder');
     else if (activeScene.id === 4 || activeScene.id === 12 || activeScene.id === 19) audioEngine.playSfx('sword');
     else if (activeScene.id === 16 || activeScene.id === 17) audioEngine.playSfx('wind');
     else audioEngine.playSfx('collect');
@@ -230,6 +248,22 @@ export const HistoryStoryMode: React.FC<HistoryStoryModeProps> = ({
                         )}
                       </button>
                     </div>
+
+                    {isTenseScene && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          audioEngine.playSfx('tension');
+                          if (hasLightning) {
+                            window.setTimeout(() => audioEngine.playSfx('thunder'), 180);
+                          }
+                        }}
+                        className="w-full mt-2 py-1.5 px-2.5 rounded-lg bg-[#6b4226] hover:bg-[#7c4d2d] text-amber-200 text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <CloudLightning className="w-3.5 h-3.5 text-yellow-300" />
+                        <span>{hasLightning ? 'Putar Efek Petir & Tegang' : 'Putar Efek Suara Tegang'}</span>
+                      </button>
+                    )}
                   </div>
 
                   {/* Characters in scene */}

@@ -1,11 +1,60 @@
 import 'dotenv/config';
 import express from 'express';
+import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+const DATA_DIR = path.resolve(__dirname, 'data');
+const LEADERBOARD_FILE = path.join(DATA_DIR, 'leaderboard.json');
+
+interface ServerLeaderboardEntry {
+  id: string;
+  nama: string;
+  noAbsen: string;
+  kelas: string;
+  totalPoints: number;
+  completedStagesCount: number;
+  completedScenesCount: number;
+  collectedItemsCount: number;
+  updatedAt: string;
+}
+
+function sortLeaderboard(entries: ServerLeaderboardEntry[]): ServerLeaderboardEntry[] {
+  return [...entries].sort((a, b) => {
+    if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
+    if (b.completedStagesCount !== a.completedStagesCount) {
+      return b.completedStagesCount - a.completedStagesCount;
+    }
+    if (b.completedScenesCount !== a.completedScenesCount) {
+      return b.completedScenesCount - a.completedScenesCount;
+    }
+    if (b.collectedItemsCount !== a.collectedItemsCount) {
+      return b.collectedItemsCount - a.collectedItemsCount;
+    }
+    return a.updatedAt.localeCompare(b.updatedAt);
+  });
+}
+
+async function readLeaderboardFile(): Promise<ServerLeaderboardEntry[]> {
+  try {
+    const raw = await fs.readFile(LEADERBOARD_FILE, 'utf-8');
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? sortLeaderboard(parsed) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function writeLeaderboardFile(entries: ServerLeaderboardEntry[]): Promise<void> {
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  const tempPath = `${LEADERBOARD_FILE}.tmp`;
+  await fs.writeFile(tempPath, JSON.stringify(entries, null, 2), 'utf-8');
+  await fs.rename(tempPath, LEADERBOARD_FILE);
+}
 
 const DEFAULT_NARRATOR_VOICE_PROFILE = {
   voiceName: 'Zephyr' as 'Zephyr' | 'Kore' | 'Puck' | 'Charon' | 'Fenrir',
@@ -39,6 +88,86 @@ async function startServer() {
   // Health check
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, voiceProfile: cachedVoiceProfile });
+  });
+
+  // Get sorted leaderboard entries
+  app.get('/api/leaderboard', async (_req, res) => {
+    try {
+      const entries = await readLeaderboardFile();
+      res.json({ entries });
+    } catch (error) {
+      console.error('Leaderboard read error:', error);
+      res.status(500).json({ error: 'Gagal memuat papan ranking pemain.' });
+    }
+  });
+
+  // Upsert player score & progress to leaderboard
+  app.post('/api/leaderboard', async (req, res) => {
+    try {
+      const body = req.body as Partial<ServerLeaderboardEntry>;
+      const nama = typeof body.nama === 'string' ? body.nama.trim().slice(0, 60) : '';
+      const noAbsen = typeof body.noAbsen === 'string' ? body.noAbsen.trim().slice(0, 12) : '';
+      const kelas = typeof body.kelas === 'string' ? body.kelas.trim().toUpperCase().slice(0, 20) : '';
+
+      if (!nama || !noAbsen || !kelas) {
+        res.status(400).json({ error: 'Nama, nomor absen, dan kelas wajib diisi.' });
+        return;
+      }
+
+      const id =
+        typeof body.id === 'string' && body.id.trim()
+          ? body.id.trim().slice(0, 120)
+          : `${kelas.toLowerCase()}__${noAbsen.toLowerCase()}__${nama.toLowerCase().replace(/\s+/g, '_')}`;
+
+      const clampInt = (val: unknown, max: number) => {
+        const n = typeof val === 'number' && Number.isFinite(val) ? Math.floor(val) : 0;
+        return Math.max(0, Math.min(max, n));
+      };
+
+      const totalPoints = clampInt(body.totalPoints, 100000);
+      const completedStagesCount = clampInt(body.completedStagesCount, 8);
+      const completedScenesCount = clampInt(body.completedScenesCount, 23);
+      const collectedItemsCount = clampInt(body.collectedItemsCount, 15);
+      const nowIso = new Date().toISOString();
+
+      const currentEntries = await readLeaderboardFile();
+      const existingIdx = currentEntries.findIndex((item) => item.id === id);
+
+      const nextEntry: ServerLeaderboardEntry = {
+        id,
+        nama,
+        noAbsen,
+        kelas,
+        totalPoints:
+          existingIdx >= 0 ? Math.max(currentEntries[existingIdx].totalPoints, totalPoints) : totalPoints,
+        completedStagesCount:
+          existingIdx >= 0
+            ? Math.max(currentEntries[existingIdx].completedStagesCount, completedStagesCount)
+            : completedStagesCount,
+        completedScenesCount:
+          existingIdx >= 0
+            ? Math.max(currentEntries[existingIdx].completedScenesCount, completedScenesCount)
+            : completedScenesCount,
+        collectedItemsCount:
+          existingIdx >= 0
+            ? Math.max(currentEntries[existingIdx].collectedItemsCount, collectedItemsCount)
+            : collectedItemsCount,
+        updatedAt: nowIso,
+      };
+
+      if (existingIdx >= 0) {
+        currentEntries[existingIdx] = nextEntry;
+      } else {
+        currentEntries.push(nextEntry);
+      }
+
+      const sorted = sortLeaderboard(currentEntries);
+      await writeLeaderboardFile(sorted);
+      res.json({ entry: nextEntry, entries: sorted });
+    } catch (error) {
+      console.error('Leaderboard write error:', error);
+      res.status(500).json({ error: 'Gagal menyimpan skor ke papan ranking.' });
+    }
   });
 
   // Synthesize Indonesian narration with standard storyteller voice

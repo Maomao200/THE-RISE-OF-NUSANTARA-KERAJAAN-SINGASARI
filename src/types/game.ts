@@ -1,4 +1,24 @@
-export type AppView = 'MENU' | 'STORY' | 'ENCYCLOPEDIA' | 'GAME';
+export type AppView = 'MENU' | 'STORY' | 'ENCYCLOPEDIA' | 'GAME' | 'LEADERBOARD';
+
+export interface PlayerProfile {
+  id: string;
+  nama: string;
+  noAbsen: string;
+  kelas: string;
+  createdAt: string;
+}
+
+export interface LeaderboardEntry {
+  id: string;
+  nama: string;
+  noAbsen: string;
+  kelas: string;
+  totalPoints: number;
+  completedStagesCount: number;
+  completedScenesCount: number;
+  collectedItemsCount: number;
+  updatedAt: string;
+}
 
 export type CharacterId =
   | 'ken_arok'

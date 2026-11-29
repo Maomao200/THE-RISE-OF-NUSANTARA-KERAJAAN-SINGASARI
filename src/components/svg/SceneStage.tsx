@@ -1,7 +1,8 @@
 import React from 'react';
 import { Sparkles } from 'lucide-react';
 import { StoryScene } from '../../types/game';
-import { CharacterAvatar } from './CharacterAvatar';
+import { audioEngine } from '../../utils/audio';
+import { ArmMotion, CharacterAvatar, CharacterPose } from './CharacterAvatar';
 
 interface SceneStageProps {
   scene: StoryScene;
@@ -13,23 +14,34 @@ export const SceneStage: React.FC<SceneStageProps> = ({ scene, hotspotFound, onH
   const isNightOrDark =
     scene.mood === 'dark' || scene.mood === 'mystery' || scene.id === 7;
   const isStorm =
-    scene.id === 10 || scene.id === 14 || scene.id === 15;
+    scene.id === 8 ||
+    scene.id === 10 ||
+    scene.id === 12 ||
+    scene.id === 13 ||
+    scene.id === 14 ||
+    scene.id === 15 ||
+    scene.id === 16 ||
+    scene.id === 19 ||
+    scene.id === 22;
   const isDawnHope = scene.id === 23;
+  const isBattleScene = scene.mood === 'battle' || scene.id === 22;
 
   const skyGradient = isDawnHope
     ? 'from-slate-800 via-amber-700/75 to-amber-200'
-    : scene.id === 22
-      ? 'from-stone-950 via-red-950/90 to-orange-900/80'
-      : isNightOrDark
-        ? 'from-slate-900 via-slate-800 to-amber-950/80'
-        : scene.mood === 'battle'
-          ? 'from-amber-200 via-orange-200 to-rose-200'
-          : scene.mood === 'royal' || scene.mood === 'joy'
-            ? 'from-sky-300 via-amber-100 to-amber-200'
-            : 'from-sky-300 via-sky-100 to-emerald-100';
+    : scene.id === 16
+      ? 'from-slate-800 via-slate-600 to-stone-400'
+      : scene.id === 22
+        ? 'from-stone-950 via-red-950/90 to-orange-900/80'
+        : isNightOrDark
+          ? 'from-slate-900 via-slate-800 to-amber-950/80'
+          : scene.mood === 'battle'
+            ? 'from-amber-200 via-orange-200 to-rose-200'
+            : scene.mood === 'royal' || scene.mood === 'joy'
+              ? 'from-sky-300 via-amber-100 to-amber-200'
+              : 'from-sky-300 via-sky-100 to-emerald-100';
 
-  const treeFillMain = isNightOrDark ? '#1e3a2f' : '#4d7c0f';
-  const treeFillAccent = isNightOrDark ? '#14532d' : '#65a30d';
+  const treeFillMain = isNightOrDark || scene.id === 16 ? '#1e3a2f' : '#4d7c0f';
+  const treeFillAccent = isNightOrDark || scene.id === 16 ? '#14532d' : '#65a30d';
 
   return (
     <div
@@ -66,6 +78,29 @@ export const SceneStage: React.FC<SceneStageProps> = ({ scene, hotspotFound, onH
             style={{ animationDelay: '0.4s' }}
           />
         </div>
+      ) : scene.id === 16 ? (
+        <div className="absolute inset-0 pointer-events-none">
+          {/* Dark overcast storm clouds (mendung tebal) */}
+          <svg
+            viewBox="0 0 800 180"
+            preserveAspectRatio="none"
+            className="absolute top-0 left-0 w-full h-44 opacity-90"
+            aria-hidden="true"
+          >
+            <g fill="#334155">
+              <ellipse cx="110" cy="42" rx="115" ry="42" />
+              <ellipse cx="265" cy="34" rx="125" ry="46" />
+              <ellipse cx="445" cy="40" rx="135" ry="44" />
+              <ellipse cx="640" cy="36" rx="130" ry="44" />
+              <ellipse cx="760" cy="48" rx="95" ry="38" />
+            </g>
+            <g fill="#475569" opacity="0.85">
+              <ellipse cx="185" cy="64" rx="95" ry="28" />
+              <ellipse cx="385" cy="66" rx="110" ry="30" />
+              <ellipse cx="585" cy="62" rx="105" ry="28" />
+            </g>
+          </svg>
+        </div>
       ) : (
         <>
           <div className="absolute top-6 right-10 w-14 h-14 rounded-full bg-amber-300 shadow-[0_0_32px_rgba(251,191,36,0.75)] pointer-events-none" />
@@ -83,15 +118,26 @@ export const SceneStage: React.FC<SceneStageProps> = ({ scene, hotspotFound, onH
         </>
       )}
 
-      {/* Lightning flash on storm scenes (10, 14, 15) */}
+      {/* Lightning flash & bolts on tense/storm scenes (8, 10, 12, 13, 14, 15, 16, 19, 22) */}
       {isStorm && (
-        <svg
-          viewBox="0 0 100 100"
-          className="absolute top-2 left-10 w-20 h-24 animate-lightning pointer-events-none"
-          aria-hidden="true"
-        >
-          <polygon points="48,0 28,48 45,48 34,94 72,38 52,38" fill="#fef08a" />
-        </svg>
+        <>
+          <div className="absolute inset-0 bg-amber-100 pointer-events-none animate-lightning-sky z-10" />
+          <svg
+            viewBox="0 0 100 100"
+            className="absolute top-2 left-10 w-20 h-24 animate-lightning pointer-events-none z-10"
+            aria-hidden="true"
+          >
+            <polygon points="48,0 28,48 45,48 34,94 72,38 52,38" fill="#fef08a" stroke="#f59e0b" strokeWidth="1.5" />
+          </svg>
+          <svg
+            viewBox="0 0 100 100"
+            className="hidden sm:block absolute top-4 right-14 w-16 h-20 animate-lightning pointer-events-none z-10"
+            style={{ animationDelay: '1.8s' }}
+            aria-hidden="true"
+          >
+            <polygon points="52,0 32,46 49,46 38,92 74,36 55,36" fill="#fef9c3" stroke="#f59e0b" strokeWidth="1.5" />
+          </svg>
+        </>
       )}
 
       {/* Main SVG Scenic & Per-Scene Animated Backdrop */}
@@ -277,23 +323,29 @@ export const SceneStage: React.FC<SceneStageProps> = ({ scene, hotspotFound, onH
           </g>
         )}
 
-        {/* Scene 8: Bengkel Empu Gandring — tungku api, paron, asap, dan percikan bara */}
+        {/* Scene 8: Bengkel Empu Gandring — tungku api, paron, besi membara yang ditempa & percikan bara */}
         {scene.id === 8 && (
           <g>
             {/* Glowing furnace */}
-            <path d="M165 258 L165 185 Q210 148 255 185 L255 258 Z" fill="#44403c" stroke="#1c1917" strokeWidth="3" />
-            <path d="M184 258 L184 205 Q210 182 236 205 L236 258 Z" fill="#ea580c" className="animate-fire-flicker" />
-            <path d="M196 258 L196 220 Q210 202 224 220 L224 258 Z" fill="#fde047" className="animate-fire-flicker" />
-            {/* Anvil (Paron) & glowing blade silhouette */}
-            <path d="M362 232 L438 232 L426 250 L442 262 L358 262 L374 250 Z" fill="#334155" stroke="#0f172a" strokeWidth="2" />
-            <path d="M385 215 L418 190 L424 196 L392 222 Z" fill="#fb923c" stroke="#fef08a" strokeWidth="1.5" className="animate-spark" />
+            <path d="M150 258 L150 185 Q195 148 240 185 L240 258 Z" fill="#44403c" stroke="#1c1917" strokeWidth="3" />
+            <path d="M169 258 L169 205 Q195 182 221 205 L221 258 Z" fill="#ea580c" className="animate-fire-flicker" />
+            <path d="M181 258 L181 220 Q195 202 209 220 L209 258 Z" fill="#fde047" className="animate-fire-flicker" />
+            {/* Anvil (Paron) & glowing hot iron billet right under Empu Gandring's hammer */}
+            <path
+              d="M366 236 L444 236 L432 252 L448 264 L362 264 L378 252 Z"
+              fill="#334155"
+              stroke="#0f172a"
+              strokeWidth="2.2"
+            />
+            <rect x="380" y="229" width="44" height="8" rx="3" fill="#f97316" stroke="#fef08a" strokeWidth="1.8" className="animate-fire-flicker" />
+            <line x1="384" y1="233" x2="420" y2="233" stroke="#fef9c3" strokeWidth="2.5" strokeLinecap="round" className="animate-spark" />
             {/* Rising smoke wisps */}
-            <circle cx="210" cy="145" r="14" fill="#94a3b8" className="animate-smoke-rise" />
-            <circle cx="222" cy="135" r="11" fill="#cbd5e1" className="animate-smoke-rise" style={{ animationDelay: '1.1s' }} />
-            {/* Flying forge embers */}
-            <circle cx="385" cy="210" r="3" fill="#fde047" className="animate-spark-fly" />
-            <circle cx="404" cy="208" r="2.5" fill="#fb923c" className="animate-spark-fly" style={{ animationDelay: '0.6s' }} />
-            <circle cx="416" cy="212" r="3" fill="#facc15" className="animate-spark-fly" style={{ animationDelay: '1.2s' }} />
+            <circle cx="195" cy="145" r="14" fill="#94a3b8" className="animate-smoke-rise" />
+            <circle cx="207" cy="135" r="11" fill="#cbd5e1" className="animate-smoke-rise" style={{ animationDelay: '1.1s' }} />
+            {/* Flying forge embers from hammer impact */}
+            <circle cx="388" cy="214" r="3.2" fill="#fde047" className="animate-spark-fly" />
+            <circle cx="404" cy="210" r="2.8" fill="#fb923c" className="animate-spark-fly" style={{ animationDelay: '0.45s' }} />
+            <circle cx="418" cy="214" r="3" fill="#facc15" className="animate-spark-fly" style={{ animationDelay: '0.9s' }} />
           </g>
         )}
 
@@ -319,20 +371,10 @@ export const SceneStage: React.FC<SceneStageProps> = ({ scene, hotspotFound, onH
           </g>
         )}
 
-        {/* Scene 10: Malam kelam penuh petir & bayangan keris pusaka */}
+        {/* Scene 10: Malam kelam penuh petir saat Ken Arok menusuk Tunggul Ametung */}
         {scene.id === 10 && (
           <g>
-            <g transform="translate(405, 118)" opacity="0.88" className="animate-float-slow">
-              <path
-                d="M0 -34 C5 -22 -5 -12 4 -2 C-4 8 4 18 0 28"
-                fill="none"
-                stroke="#f87171"
-                strokeWidth="5"
-                strokeLinecap="round"
-              />
-              <line x1="-12" y1="28" x2="12" y2="28" stroke="#fbbf24" strokeWidth="4" strokeLinecap="round" />
-            </g>
-            <ellipse cx="405" cy="145" rx="70" ry="30" fill="#dc2626" opacity="0.14" className="animate-aura-expand" />
+            <ellipse cx="400" cy="215" rx="95" ry="38" fill="#dc2626" opacity="0.18" className="animate-aura-expand" />
           </g>
         )}
 
@@ -540,26 +582,103 @@ export const SceneStage: React.FC<SceneStageProps> = ({ scene, hotspotFound, onH
           </g>
         )}
 
-        {/* Scene 21: Kertanegara & Ekspedisi Pamalayu — Peta Nusantara bersinar + perahu layar */}
+        {/* Scene 21: Kertanegara & Ekspedisi Pamalayu — Peta Nusantara dari Sumatra, Sunda, Bali, Kalimantan hingga Maluku */}
         {scene.id === 21 && (
           <g>
-            <g transform="translate(180, 42)" opacity="0.48">
-              <ellipse cx="75" cy="60" rx="58" ry="22" fill="#fbbf24" />
-              <ellipse cx="195" cy="95" rx="85" ry="18" fill="#fbbf24" />
-              <ellipse cx="260" cy="48" rx="55" ry="32" fill="#fbbf24" />
-              <ellipse cx="385" cy="82" rx="45" ry="20" fill="#fbbf24" />
+            {/* Stylized Nusantara Parchment Backdrop */}
+            <rect
+              x="120"
+              y="32"
+              width="560"
+              height="164"
+              rx="14"
+              fill="#fef3c7"
+              opacity="0.34"
+              stroke="#b45309"
+              strokeWidth="2"
+            />
+            {/* Expedition sea route lines */}
+            <path
+              d="M195 82 Q285 130 335 138 Q390 144 432 146 M335 138 Q388 86 420 82 M432 146 Q518 124 612 96"
+              fill="none"
+              stroke="#b45309"
+              strokeWidth="2"
+              strokeDasharray="6 5"
+              opacity="0.85"
+            />
+
+            {/* Sumatra */}
+            <path
+              d="M148 54 Q172 48 198 76 Q226 102 246 124 Q230 132 204 114 Q174 92 145 66 Z"
+              fill="#eab308"
+              stroke="#78350f"
+              strokeWidth="1.8"
+            />
+            <text x="190" y="96" textAnchor="middle" fill="#451a03" fontSize="11" fontWeight="bold">
+              Sumatra
+            </text>
+
+            {/* Sunda & Jawa */}
+            <path
+              d="M255 130 Q320 124 398 134 L394 148 Q318 144 252 144 Z"
+              fill="#f59e0b"
+              stroke="#78350f"
+              strokeWidth="1.8"
+            />
+            <text x="292" y="159" textAnchor="middle" fill="#451a03" fontSize="11" fontWeight="bold">
+              Sunda
+            </text>
+
+            {/* Bali */}
+            <ellipse cx="424" cy="143" rx="14" ry="7" fill="#f59e0b" stroke="#78350f" strokeWidth="1.8" />
+            <text x="424" y="162" textAnchor="middle" fill="#451a03" fontSize="10.5" fontWeight="bold">
+              Bali
+            </text>
+
+            {/* Kalimantan */}
+            <path
+              d="M352 52 Q394 42 436 58 Q448 82 430 104 Q392 110 362 96 Q344 76 352 52 Z"
+              fill="#eab308"
+              stroke="#78350f"
+              strokeWidth="1.8"
+            />
+            <text x="394" y="82" textAnchor="middle" fill="#451a03" fontSize="11" fontWeight="bold">
+              Kalimantan
+            </text>
+
+            {/* Sulawesi (connecting bridge) */}
+            <path
+              d="M484 68 Q505 60 518 76 Q504 88 514 106 Q495 108 488 92 Z"
+              fill="#fbbf24"
+              stroke="#78350f"
+              strokeWidth="1.4"
+              opacity="0.85"
+            />
+
+            {/* Maluku */}
+            <g fill="#eab308" stroke="#78350f" strokeWidth="1.6">
+              <circle cx="576" cy="76" r="10" />
+              <circle cx="604" cy="88" r="9" />
+              <circle cx="588" cy="108" r="8" />
+              <circle cx="624" cy="104" r="8" />
             </g>
-            {/* Glowing beacons across Sumatera, Jawa, Kalimantan, Maluku */}
-            <circle cx="255" cy="102" r="7" fill="#fef08a" className="animate-beacon-pulse" />
-            <circle cx="375" cy="137" r="7" fill="#fde047" className="animate-beacon-pulse" style={{ animationDelay: '0.5s' }} />
-            <circle cx="440" cy="90" r="7" fill="#fef08a" className="animate-beacon-pulse" style={{ animationDelay: '1s' }} />
-            <circle cx="565" cy="124" r="7" fill="#fde047" className="animate-beacon-pulse" style={{ animationDelay: '1.4s' }} />
-            {/* Sailing expedition ship */}
+            <text x="598" y="132" textAnchor="middle" fill="#451a03" fontSize="11" fontWeight="bold">
+              Maluku
+            </text>
+
+            {/* Glowing beacons across Nusantara */}
+            <circle cx="192" cy="80" r="6" fill="#fef08a" className="animate-beacon-pulse" />
+            <circle cx="290" cy="136" r="6" fill="#fde047" className="animate-beacon-pulse" style={{ animationDelay: '0.35s' }} />
+            <circle cx="424" cy="143" r="5" fill="#fef08a" className="animate-beacon-pulse" style={{ animationDelay: '0.7s' }} />
+            <circle cx="394" cy="72" r="6" fill="#fde047" className="animate-beacon-pulse" style={{ animationDelay: '1.05s' }} />
+            <circle cx="598" cy="92" r="6" fill="#fef08a" className="animate-beacon-pulse" style={{ animationDelay: '1.4s' }} />
+
+            {/* Sailing Pamalayu expedition ship */}
             <g className="animate-ship-sail">
-              <g transform="translate(310, 158)">
-                <path d="M0 16 L46 16 L38 26 L8 26 Z" fill="#78350f" />
-                <line x1="22" y1="-10" x2="22" y2="16" stroke="#451a03" strokeWidth="2.5" />
-                <polygon points="22,-8 42,10 22,12" fill="#fef3c7" stroke="#d97706" strokeWidth="1.5" />
+              <g transform="translate(330, 166)">
+                <path d="M0 14 L44 14 L36 24 L8 24 Z" fill="#78350f" />
+                <line x1="21" y1="-10" x2="21" y2="14" stroke="#451a03" strokeWidth="2.5" />
+                <polygon points="21,-8 41,9 21,11" fill="#fef3c7" stroke="#d97706" strokeWidth="1.5" />
               </g>
             </g>
           </g>
@@ -586,11 +705,35 @@ export const SceneStage: React.FC<SceneStageProps> = ({ scene, hotspotFound, onH
           </g>
         )}
 
-        {/* Scene 23: Raden Wijaya berjalan di hutan menuju fajar harapan Majapahit */}
+        {/* Scene 23: Kerajaan Singasari runtuh di kiri sementara Raden Wijaya menuju fajar harapan Majapahit */}
         {scene.id === 23 && (
           <g>
-            {/* Fading ember on left */}
-            <circle cx="150" cy="220" r="3" fill="#fb923c" className="animate-spark-fly" opacity="0.65" />
+            {/* Collapsing / Fallen Singasari Kingdom Ruins on left */}
+            <g transform="translate(135, 118)">
+              {/* Broken palace pillars */}
+              <polygon points="10,145 28,145 26,86 14,94" fill="#57534e" stroke="#292524" strokeWidth="2" />
+              <polygon points="215,145 232,145 230,96 218,88" fill="#57534e" stroke="#292524" strokeWidth="2" />
+              {/* Cracked & tilted Singasari Candi */}
+              <g transform="rotate(-8, 120, 130)">
+                <rect x="65" y="102" width="110" height="44" fill="#44403c" stroke="#1c1917" strokeWidth="2" />
+                <rect x="82" y="64" width="76" height="38" fill="#57534e" stroke="#1c1917" strokeWidth="2" />
+                {/* Broken jagged roof top */}
+                <polygon points="88,64 108,28 122,45 138,24 152,64" fill="#292524" stroke="#1c1917" strokeWidth="2" />
+                {/* Cracks across masonry */}
+                <polyline points="118,45 110,75 124,95 114,132" fill="none" stroke="#1c1917" strokeWidth="2.5" />
+                <polyline points="142,68 134,88 144,104" fill="none" stroke="#1c1917" strokeWidth="2" />
+              </g>
+              {/* Fallen rubble stones & toppled finial */}
+              <rect x="40" y="138" width="24" height="14" rx="2" transform="rotate(14 52 145)" fill="#57534e" stroke="#292524" strokeWidth="1.8" />
+              <polygon points="175,146 196,128 208,148" fill="#44403c" stroke="#292524" strokeWidth="1.8" />
+              <rect x="148" y="142" width="22" height="12" rx="2" transform="rotate(-12 159 148)" fill="#78716c" stroke="#292524" strokeWidth="1.8" />
+              {/* Rising smoke & dying embers from the ruins */}
+              <circle cx="95" cy="48" r="16" fill="#475569" opacity="0.55" className="animate-smoke-rise" />
+              <circle cx="145" cy="36" r="19" fill="#334155" opacity="0.5" className="animate-smoke-rise" style={{ animationDelay: '1s' }} />
+              <circle cx="110" cy="112" r="3.2" fill="#f97316" className="animate-spark-fly" />
+              <circle cx="155" cy="122" r="2.8" fill="#fde047" className="animate-spark-fly" style={{ animationDelay: '0.6s' }} />
+            </g>
+
             {/* Hopeful golden motes toward sunrise on right */}
             <circle cx="520" cy="165" r="3.5" fill="#fef08a" className="animate-float-slow" />
             <circle cx="605" cy="140" r="4" fill="#fde047" className="animate-float-slow" style={{ animationDelay: '0.8s' }} />
@@ -629,6 +772,74 @@ export const SceneStage: React.FC<SceneStageProps> = ({ scene, hotspotFound, onH
         </div>
       )}
 
+      {/* Battle / War Effects Overlay (Adegan 4, 12, 17, 19, 22) */}
+      {isBattleScene && (
+        <div className="absolute inset-0 pointer-events-none">
+          {/* Dynamic Crimson/Amber Combat Tension Vignette */}
+          <div className="absolute inset-0 shadow-[inset_0_0_55px_rgba(220,38,38,0.55)] animate-battle-vignette" />
+
+          {/* Animated Sword Slash Arcs, Shockwaves & Impact Sparks */}
+          <svg
+            viewBox="0 0 800 320"
+            preserveAspectRatio="none"
+            className="absolute inset-0 w-full h-full"
+            aria-hidden="true"
+          >
+            {/* Left-to-right crescent slash */}
+            <path
+              d="M320 235 Q395 155 465 210 Q400 182 320 235 Z"
+              fill="#fef08a"
+              className="animate-slash-arc"
+            />
+            {/* Right-to-left crescent slash */}
+            <path
+              d="M480 225 Q405 148 335 202 Q405 174 480 225 Z"
+              fill="#ffffff"
+              className="animate-slash-arc"
+              style={{ animationDelay: '0.65s' }}
+            />
+
+            {/* Impact shockwave rings */}
+            <circle
+              cx="400"
+              cy="205"
+              r="34"
+              fill="none"
+              stroke="#fbbf24"
+              strokeWidth="3"
+              className="animate-aura-expand"
+            />
+            <circle
+              cx="400"
+              cy="205"
+              r="42"
+              fill="none"
+              stroke="#ef4444"
+              strokeWidth="2.5"
+              className="animate-aura-expand"
+              style={{ animationDelay: '0.8s' }}
+            />
+
+            {/* Central clash impact star burst */}
+            <g transform="translate(400, 205)" className="animate-clash-spark">
+              <polygon
+                points="0,-24 6,-7 24,0 6,7 0,24 -6,7 -24,0 -6,-7"
+                fill="#fde047"
+                stroke="#dc2626"
+                strokeWidth="1.5"
+              />
+            </g>
+
+            {/* Flying combat sparks & battlefield dust puffs */}
+            <circle cx="355" cy="220" r="3.5" fill="#fde047" className="animate-spark-fly" />
+            <circle cx="445" cy="218" r="3.5" fill="#fb923c" className="animate-spark-fly" style={{ animationDelay: '0.45s' }} />
+            <circle cx="390" cy="235" r="3" fill="#ffffff" className="animate-spark-fly" style={{ animationDelay: '0.95s' }} />
+            <circle cx="330" cy="275" r="14" fill="#fef3c7" opacity="0.4" className="animate-smoke-rise" />
+            <circle cx="470" cy="275" r="14" fill="#fde68a" opacity="0.4" className="animate-smoke-rise" style={{ animationDelay: '1.1s' }} />
+          </svg>
+        </div>
+      )}
+
       {/* Scene Era & Audio Cue Ribbon */}
       <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
         <div className="px-3 py-1 rounded-lg bg-[#2b1d12]/80 text-amber-100 text-xs font-semibold">
@@ -640,44 +851,79 @@ export const SceneStage: React.FC<SceneStageProps> = ({ scene, hotspotFound, onH
       </div>
 
       {/* Characters Stage */}
-      <div className="absolute bottom-6 left-0 right-0 flex items-end justify-center gap-4 sm:gap-10 px-6">
+      <div
+        className={`absolute bottom-6 left-0 right-0 flex items-end justify-center px-6 ${
+          scene.id === 10 || scene.id === 14 || scene.id === 15 ? 'gap-0 sm:gap-2' : 'gap-4 sm:gap-10'
+        }`}
+      >
         {scene.id === 2 ? (
-          <div className="flex flex-col items-center animate-char-cradle">
+          <button
+            type="button"
+            onClick={() => audioEngine.playSfx('baby_cry')}
+            className="relative flex flex-col items-center animate-char-cradle cursor-pointer bg-transparent border-0 p-0 focus-visible:outline-2 focus-visible:outline-amber-400 rounded-2xl"
+            title="Klik untuk mendengar suara tangisan bayi Ken Arok"
+          >
+            {/* Floating comic crying indicator */}
+            <div className="absolute -top-3 right-0 px-2.5 py-0.5 rounded-full bg-sky-100 border-2 border-sky-400 text-sky-900 font-display text-[11px] font-bold shadow animate-cry-wave pointer-events-none">
+              Oeeek! ~
+            </div>
             <svg
               viewBox="0 0 150 140"
               className="w-36 h-36 sm:w-44 sm:h-44 drop-shadow-lg"
               role="img"
-              aria-label="Ken Endok menggendong bayi Ken Arok"
+              aria-label="Ken Endok menggendong bayi Ken Arok yang sedang menangis"
             >
               {/* Ground shadow */}
               <ellipse cx="75" cy="131" rx="34" ry="5.5" fill="#000000" opacity="0.18" />
 
-              {/* Feet */}
-              <rect x="57" y="114" width="11" height="14" rx="4" fill="#f6ceb0" stroke="#3b2314" strokeWidth="2" />
-              <rect x="82" y="114" width="11" height="14" rx="4" fill="#f6ceb0" stroke="#3b2314" strokeWidth="2" />
+              {/* Feet & Javanese Sandals */}
+              <rect x="57" y="114" width="11" height="12" rx="3" fill="#fad7bc" stroke="#3b2314" strokeWidth="2" />
+              <rect x="82" y="114" width="11" height="12" rx="3" fill="#fad7bc" stroke="#3b2314" strokeWidth="2" />
+              <rect x="54" y="124" width="16" height="4.5" rx="2" fill="#451a03" stroke="#3b2314" strokeWidth="1.4" />
+              <rect x="80" y="124" width="16" height="4.5" rx="2" fill="#451a03" stroke="#3b2314" strokeWidth="1.4" />
 
-              {/* Lower jarik */}
-              <path d="M51 92 L99 92 L103 118 L47 118 Z" fill="#5b21b6" stroke="#3b2314" strokeWidth="2.2" />
-              <line x1="54" y1="101" x2="96" y2="101" stroke="#fbbf24" strokeWidth="2" strokeDasharray="4 3" />
-              <line x1="51" y1="109" x2="99" y2="109" stroke="#fbbf24" strokeWidth="1.8" strokeDasharray="3 3" />
+              {/* Lower brown batik jarik matching Ken Umang / Ken Endok chibi */}
+              <path d="M51 92 L99 92 L103 118 L47 118 Z" fill="#92400e" stroke="#3b2314" strokeWidth="2.2" />
+              <g fill="#fde047" opacity="0.72">
+                <polygon points="62,98 66,102 62,106 58,102" />
+                <polygon points="75,98 79,102 75,106 71,102" />
+                <polygon points="88,98 92,102 88,106 84,102" />
+                <polygon points="68,107 72,111 68,115 64,111" />
+                <polygon points="81,107 85,111 81,115 77,111" />
+              </g>
 
-              {/* Mother torso / kemben */}
-              <rect x="49" y="67" width="52" height="29" rx="10" fill="#7c3aed" stroke="#3b2314" strokeWidth="2.2" />
+              {/* Mother red-and-gold kemben */}
+              <rect x="49" y="67" width="52" height="28" rx="10" fill="#dc2626" stroke="#3b2314" strokeWidth="2.2" />
+              <rect x="50" y="69" width="50" height="5.5" rx="2" fill="#facc15" stroke="#3b2314" strokeWidth="1.5" />
+              <rect x="50" y="67" width="8.5" height="27" rx="2" fill="#b91c1c" stroke="#3b2314" strokeWidth="1.4" />
 
-              {/* Mother hair bun & back hair */}
-              <circle cx="75" cy="16" r="9.5" fill="#291d17" stroke="#3b2314" strokeWidth="2" />
-              <circle cx="84" cy="19" r="4.2" fill="#f43f5e" stroke="#881337" strokeWidth="1.2" />
+              {/* Mother hair bun, long flowing hair & golden earrings */}
+              <circle cx="75" cy="15" r="9.5" fill="#241a15" stroke="#3b2314" strokeWidth="2" />
+              <path
+                d="M49 42 C39 62, 41 92, 48 101 Q56 102 58 88 L58 50 Z"
+                fill="#241a15"
+                stroke="#3b2314"
+                strokeWidth="2"
+              />
+              <path
+                d="M101 42 C111 62, 109 92, 102 101 Q94 102 92 88 L92 50 Z"
+                fill="#241a15"
+                stroke="#3b2314"
+                strokeWidth="2"
+              />
 
               {/* Mother head (gently tilted toward baby) */}
               <g transform="rotate(-4, 75, 44)">
-                <circle cx="75" cy="43" r="25" fill="#f6ceb0" stroke="#3b2314" strokeWidth="2.5" />
-                <path d="M50 41 C50 18, 100 18, 100 41 C92 29, 58 29, 50 41 Z" fill="#291d17" />
-                {/* Loving eyes looking slightly down-right toward the baby */}
+                <circle cx="75" cy="43" r="25" fill="#fad7bc" stroke="#3b2314" strokeWidth="2.5" />
+                <circle cx="49" cy="46" r="2.5" fill="#fbbf24" stroke="#3b2314" strokeWidth="1.1" />
+                <circle cx="101" cy="46" r="2.5" fill="#fbbf24" stroke="#3b2314" strokeWidth="1.1" />
+                <path d="M50 41 C50 18, 100 18, 100 41 C92 29, 58 29, 50 41 Z" fill="#241a15" />
+                {/* Loving eyes looking slightly down-right toward the crying baby */}
                 <path d="M60 44 Q64 40 68 44" fill="none" stroke="#1e1b18" strokeWidth="2.3" strokeLinecap="round" />
                 <path d="M81 44 Q85 40 89 44" fill="none" stroke="#1e1b18" strokeWidth="2.3" strokeLinecap="round" />
-                {/* Cheeks & gentle smile */}
-                <ellipse cx="58" cy="49" rx="3.8" ry="2.2" fill="#f43f5e" opacity="0.3" />
-                <ellipse cx="92" cy="49" rx="3.8" ry="2.2" fill="#f43f5e" opacity="0.3" />
+                {/* Cheeks & gentle soothing smile */}
+                <ellipse cx="58" cy="49" rx="3.8" ry="2.2" fill="#f43f5e" opacity="0.32" />
+                <ellipse cx="92" cy="49" rx="3.8" ry="2.2" fill="#f43f5e" opacity="0.32" />
                 <path d="M69 53 Q75 58 81 53" fill="none" stroke="#3b2314" strokeWidth="2.1" strokeLinecap="round" />
               </g>
 
@@ -689,7 +935,7 @@ export const SceneStage: React.FC<SceneStageProps> = ({ scene, hotspotFound, onH
                 strokeWidth="1.8"
               />
 
-              {/* Cradled Baby Ken Arok (gently rocking) */}
+              {/* Cradled Crying Baby Ken Arok */}
               <g className="animate-char-baby-rock">
                 {/* Swaddle body */}
                 <rect
@@ -720,54 +966,85 @@ export const SceneStage: React.FC<SceneStageProps> = ({ scene, hotspotFound, onH
                   strokeWidth="2.2"
                   strokeLinecap="round"
                 />
-                {/* Baby eyes & expression */}
-                <circle cx="10.5" cy="17.5" r="2" fill="#1e1b18" />
-                <circle cx="19.5" cy="17.5" r="2" fill="#1e1b18" />
-                <circle cx="11.1" cy="16.8" r="0.7" fill="#ffffff" />
-                <circle cx="20.1" cy="16.8" r="0.7" fill="#ffffff" />
-                <ellipse cx="7.5" cy="21" rx="2.4" ry="1.4" fill="#f43f5e" opacity="0.35" />
-                <ellipse cx="22.5" cy="21" rx="2.4" ry="1.4" fill="#f43f5e" opacity="0.35" />
-                {/* Little baby open mouth */}
-                <ellipse cx="15" cy="23" rx="2.3" ry="1.8" fill="#be123c" />
+                {/* Tightly squeezed crying eyes (> <) */}
+                <path d="M8 15 L12.5 17.5 L8 20" fill="none" stroke="#1e1b18" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M22 15 L17.5 17.5 L22 20" fill="none" stroke="#1e1b18" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+
+                {/* Animated streaming blue teardrops */}
+                <g className="animate-tear-left">
+                  <path d="M7 18 C4 20 4 24 7 24 C10 24 10 20 7 18 Z" fill="#38bdf8" stroke="#0284c7" strokeWidth="0.9" />
+                </g>
+                <g className="animate-tear-right">
+                  <path d="M23 18 C20 20 20 24 23 24 C26 24 26 20 23 18 Z" fill="#38bdf8" stroke="#0284c7" strokeWidth="0.9" />
+                </g>
+
+                {/* Rosy crying cheeks */}
+                <ellipse cx="6.5" cy="21" rx="2.6" ry="1.6" fill="#f43f5e" opacity="0.45" />
+                <ellipse cx="23.5" cy="21" rx="2.6" ry="1.6" fill="#f43f5e" opacity="0.45" />
+
+                {/* Wide-open crying mouth */}
+                <ellipse cx="15" cy="24" rx="3.4" ry="2.8" fill="#991b1b" stroke="#3b2314" strokeWidth="1.2" />
+                <ellipse cx="15" cy="25.2" rx="1.8" ry="1.2" fill="#fb7185" />
+
+                {/* Sound wave cry arcs beside baby */}
+                <path
+                  d="M-3 12 Q-7 18 -3 24"
+                  fill="none"
+                  stroke="#0284c7"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  className="animate-cry-wave"
+                />
+                <path
+                  d="M-7 9 Q-12 18 -7 27"
+                  fill="none"
+                  stroke="#38bdf8"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  className="animate-cry-wave"
+                  style={{ animationDelay: '0.4s' }}
+                />
               </g>
 
-              {/* Mother's cradling arms & hands around baby */}
-              <path
-                d="M49 73 C40 86, 48 98, 65 96"
-                fill="none"
-                stroke="#3b2314"
-                strokeWidth="12.5"
-                strokeLinecap="round"
-              />
-              <path
-                d="M101 73 C110 86, 102 98, 85 96"
-                fill="none"
-                stroke="#3b2314"
-                strokeWidth="12.5"
-                strokeLinecap="round"
-              />
-              <path
-                d="M49 73 C40 86, 48 98, 65 96"
-                fill="none"
-                stroke="#f6ceb0"
-                strokeWidth="8"
-                strokeLinecap="round"
-              />
-              <path
-                d="M101 73 C110 86, 102 98, 85 96"
-                fill="none"
-                stroke="#f6ceb0"
-                strokeWidth="8"
-                strokeLinecap="round"
-              />
-              <circle cx="66" cy="96" r="4.5" fill="#f6ceb0" stroke="#3b2314" strokeWidth="1.8" />
-              <circle cx="84" cy="96" r="4.5" fill="#f6ceb0" stroke="#3b2314" strokeWidth="1.8" />
+              {/* Mother's cradling arms & hands around baby (gently rocking) */}
+              <g className="animate-arm-cradle">
+                <path
+                  d="M49 73 C40 86, 48 98, 65 96"
+                  fill="none"
+                  stroke="#3b2314"
+                  strokeWidth="12.5"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M101 73 C110 86, 102 98, 85 96"
+                  fill="none"
+                  stroke="#3b2314"
+                  strokeWidth="12.5"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M49 73 C40 86, 48 98, 65 96"
+                  fill="none"
+                  stroke="#fad7bc"
+                  strokeWidth="8"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M101 73 C110 86, 102 98, 85 96"
+                  fill="none"
+                  stroke="#fad7bc"
+                  strokeWidth="8"
+                  strokeLinecap="round"
+                />
+                <circle cx="66" cy="96" r="4.5" fill="#fad7bc" stroke="#3b2314" strokeWidth="1.8" />
+                <circle cx="84" cy="96" r="4.5" fill="#fad7bc" stroke="#3b2314" strokeWidth="1.8" />
+              </g>
 
               {/* Warm golden aura sparkles around cradled baby */}
               <circle cx="42" cy="64" r="2.2" fill="#fde047" />
               <circle cx="109" cy="60" r="2.5" fill="#fef08a" />
             </svg>
-          </div>
+          </button>
         ) : (
           scene.characters.map((charId, idx) => {
             let animClass = 'animate-float-slow';
@@ -805,7 +1082,7 @@ export const SceneStage: React.FC<SceneStageProps> = ({ scene, hotspotFound, onH
                 animClass = 'animate-char-sword-swing';
                 break;
               case 10:
-                animClass = charId === 'ken_arok' ? 'animate-char-creep-right' : 'animate-char-recoil';
+                animClass = charId === 'ken_arok' ? 'animate-char-stab-thrust z-10' : 'animate-char-stab-recoil';
                 break;
               case 11:
                 animClass = 'animate-char-coronation-rise';
@@ -823,10 +1100,10 @@ export const SceneStage: React.FC<SceneStageProps> = ({ scene, hotspotFound, onH
                       : 'animate-char-tense-pulse';
                 break;
               case 14:
-                animClass = charId === 'anusapati' ? 'animate-char-lunge-right' : 'animate-char-recoil';
+                animClass = charId === 'anusapati' ? 'animate-char-stab-thrust z-10' : 'animate-char-stab-recoil';
                 break;
               case 15:
-                animClass = charId === 'tohjaya' ? 'animate-char-stealth-peek' : 'animate-char-royal-sway';
+                animClass = charId === 'tohjaya' ? 'animate-char-stab-thrust z-10' : 'animate-char-stab-recoil';
                 break;
               case 16:
                 animClass = 'animate-char-kneel-oath';
@@ -860,6 +1137,43 @@ export const SceneStage: React.FC<SceneStageProps> = ({ scene, hotspotFound, onH
                 animClass = 'animate-float-slow';
             }
 
+            let armMotion: ArmMotion = 'normal';
+            if (isBattleScene || scene.id === 9 || scene.id === 10 || scene.id === 14 || scene.id === 15) {
+              armMotion = 'battle';
+            } else if (scene.id === 5 || scene.id === 11 || scene.id === 20 || scene.id === 21) {
+              armMotion = 'celebrate';
+            } else if (scene.id === 8) {
+              armMotion = 'forge';
+            } else if (scene.id === 3 || scene.id === 13 || scene.id === 18) {
+              armMotion = 'stealth';
+            }
+
+            let pose: CharacterPose = 'default';
+            if (scene.id === 8 && charId === 'empu_gandring') {
+              pose = 'forge_hammer';
+            } else if (scene.id === 9 && charId === 'ken_arok') {
+              pose = 'hold_keris_up';
+            } else if (scene.id === 10 && charId === 'ken_arok') {
+              pose = 'thrust_keris_right';
+            } else if (scene.id === 10 && charId === 'tunggul_ametung') {
+              pose = 'stabbed';
+            } else if (scene.id === 14 && charId === 'anusapati') {
+              pose = 'thrust_keris_right';
+            } else if (scene.id === 14 && charId === 'ken_arok') {
+              pose = 'stabbed';
+            } else if (scene.id === 15 && charId === 'tohjaya') {
+              pose = 'thrust_keris_right';
+            } else if (scene.id === 15 && charId === 'anusapati') {
+              pose = 'hold_rooster';
+            } else if (scene.id === 16 && charId === 'ranggawuni') {
+              pose = 'oath_right_hand';
+            }
+
+            const isStabImpactVictim =
+              (scene.id === 10 && charId === 'tunggul_ametung') ||
+              (scene.id === 14 && charId === 'ken_arok') ||
+              (scene.id === 15 && charId === 'anusapati');
+
             return (
               <div
                 key={charId}
@@ -868,41 +1182,23 @@ export const SceneStage: React.FC<SceneStageProps> = ({ scene, hotspotFound, onH
                 }`}
                 style={animDelay ? { animationDelay: animDelay } : undefined}
               >
-                {/* Story-specific character action prop overlays */}
+                {/* Story-specific character action highlights & impact effects */}
                 {scene.id === 1 && charId === 'tunggul_ametung' && (
                   <div className="absolute -inset-2 rounded-full bg-amber-300/20 blur-sm animate-sunbeam pointer-events-none" />
                 )}
 
-                {scene.id === 8 && charId === 'empu_gandring' && (
+                {isStabImpactVictim && (
                   <svg
-                    viewBox="0 0 36 36"
-                    className="absolute -left-5 top-7 w-9 h-9 drop-shadow pointer-events-none"
+                    viewBox="0 0 40 40"
+                    className="absolute -left-2 top-11 w-10 h-10 pointer-events-none z-20 animate-stab-strike"
                     aria-hidden="true"
                   >
-                    <line x1="8" y1="28" x2="24" y2="10" stroke="#78350f" strokeWidth="3.5" strokeLinecap="round" />
-                    <rect x="18" y="4" width="14" height="8" rx="2" transform="rotate(-35 24 8)" fill="#475569" stroke="#0f172a" strokeWidth="1.5" />
-                  </svg>
-                )}
-
-                {scene.id === 9 && charId === 'ken_arok' && (
-                  <svg
-                    viewBox="0 0 40 50"
-                    className="absolute -right-7 top-4 w-9 h-12 drop-shadow-[0_0_8px_rgba(253,224,71,0.9)] pointer-events-none animate-spark"
-                    aria-hidden="true"
-                  >
-                    <path d="M18 4 C23 14 14 22 21 31 C16 37 19 42 18 46" fill="none" stroke="#facc15" strokeWidth="4" strokeLinecap="round" />
-                    <line x1="11" y1="42" x2="25" y2="42" stroke="#92400e" strokeWidth="3.5" strokeLinecap="round" />
-                  </svg>
-                )}
-
-                {scene.id === 10 && charId === 'ken_arok' && (
-                  <svg
-                    viewBox="0 0 36 44"
-                    className="absolute -right-5 top-8 w-8 h-10 drop-shadow pointer-events-none"
-                    aria-hidden="true"
-                  >
-                    <path d="M16 4 C20 13 13 20 19 29 L16 36" fill="none" stroke="#cbd5e1" strokeWidth="3.5" strokeLinecap="round" />
-                    <line x1="10" y1="35" x2="22" y2="35" stroke="#b45309" strokeWidth="3" strokeLinecap="round" />
+                    <polygon
+                      points="20,2 24,14 37,14 27,22 31,35 20,27 9,35 13,22 3,14 16,14"
+                      fill="#ef4444"
+                      stroke="#fde047"
+                      strokeWidth="1.8"
+                    />
                   </svg>
                 )}
 
@@ -919,7 +1215,26 @@ export const SceneStage: React.FC<SceneStageProps> = ({ scene, hotspotFound, onH
                   </svg>
                 )}
 
-                <CharacterAvatar id={charId} className="w-24 h-28 sm:w-28 sm:h-32 drop-shadow-lg" />
+                {isBattleScene && (idx === 0 || scene.id === 12 || scene.id === 19 || scene.id === 22) && charId !== 'lembu_ampal' && (
+                  <svg
+                    viewBox="0 0 40 40"
+                    className={`absolute top-6 w-8 h-8 drop-shadow pointer-events-none animate-prop-hammer ${
+                      idx === 0 ? '-right-5 rotate-[20deg]' : '-left-5 -rotate-[25deg]'
+                    }`}
+                    aria-hidden="true"
+                  >
+                    <polygon points="18,2 22,2 23,26 17,26" fill="#e2e8f0" stroke="#1e293b" strokeWidth="1.5" />
+                    <rect x="13" y="25" width="14" height="4" rx="1.5" fill="#d97706" stroke="#78350f" strokeWidth="1.2" />
+                    <rect x="18" y="29" width="4" height="7" rx="1" fill="#78350f" />
+                  </svg>
+                )}
+
+                <CharacterAvatar
+                  id={charId}
+                  armMotion={armMotion}
+                  pose={pose}
+                  className="w-24 h-28 sm:w-28 sm:h-32 drop-shadow-lg"
+                />
               </div>
             );
           })

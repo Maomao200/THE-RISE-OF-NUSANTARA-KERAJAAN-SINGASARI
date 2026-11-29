@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Compass, Gamepad2, X } from 'lucide-react';
+import { BookOpen, Compass, Gamepad2, Trophy, X } from 'lucide-react';
 
 interface GuideModalProps {
   open: boolean;
@@ -28,7 +28,7 @@ export const GuideModal: React.FC<GuideModalProps> = ({ open, onClose }) => {
           <p>
             <strong>The Rise of Nusantara : Kerajaan Singasari</strong> adalah media pembelajaran multimedia interaktif sejarah
             Kerajaan Singasari yang dirancang untuk siswa kelas IV SD berdasarkan catatan Kitab Pararaton,
-            Negarakertagama, dan kurikulum IPS.
+            Negarakertagama, dan kurikulum IPS. Setiap pemain wajib mengisi <strong>Nama, Nomor Absen, dan Kelas</strong> sebelum bermain.
           </p>
 
           <div className="space-y-3">
@@ -65,6 +65,17 @@ export const GuideModal: React.FC<GuideModalProps> = ({ open, onClose }) => {
                 Ikuti peta petualangan dari MULAI hingga SELESAI. Selesaikan kuis, tempa Keris Empu Gandring, susun
                 urutan kronologi raja, cocokkan arca, dan gunakan item seperti <em>Kitab Pararaton</em>,{' '}
                 <em>Semanggi Keberuntungan</em>, dan <em>Bulu Angin</em> sebagai bantuan saat menjawab kuis.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-xl bg-[#efe1c6] border border-[#d6be96]">
+              <div className="flex items-center gap-2 font-display text-base font-bold text-[#9f1239]">
+                <Trophy className="w-4 h-4" />
+                <span>4. Menu Leaderboard (Papan Ranking Pemain)</span>
+              </div>
+              <p className="mt-1 text-xs sm:text-sm text-[#432c19]">
+                Pantau peringkat seluruh siswa berdasarkan skor poin, pos misi selesai, adegan cerita, dan item pusaka.
+                Gunakan tombol <strong>Ganti Pemain</strong> di Menu Utama jika perangkat dipakai bergantian di kelas.
               </p>
             </div>
           </div>
