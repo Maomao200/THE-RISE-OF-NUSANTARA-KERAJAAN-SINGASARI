@@ -114,6 +114,7 @@ export const LeaderboardMode: React.FC<LeaderboardModeProps> = ({
                 </h2>
                 <p className="text-xs sm:text-sm text-amber-200/90 mt-0.5">
                   No. Absen {currentPlayer.noAbsen} · Kelas {currentPlayer.kelas}
+                  {myRankedEntry?.heroTitle ? ` · Gelar: ${myRankedEntry.heroTitle}` : ''}
                 </p>
               </div>
             </div>
@@ -330,11 +331,19 @@ export const LeaderboardMode: React.FC<LeaderboardModeProps> = ({
                           </span>
                         </td>
                         <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-[#2b1d12]">{entry.nama}</span>
-                            {isMe && (
-                              <span className="text-xs font-bold text-emerald-800">
-                                (Kamu)
+                          <div className="flex flex-col">
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-[#2b1d12]">{entry.nama}</span>
+                              {isMe && (
+                                <span className="text-xs font-bold text-emerald-800">
+                                  (Kamu)
+                                </span>
+                              )}
+                            </div>
+                            {entry.heroTitle && (
+                              <span className="text-[11px] font-semibold text-amber-800">
+                                {entry.heroTitle}
+                                {typeof entry.badgesCount === 'number' ? ` · ${entry.badgesCount}/10 Lencana` : ''}
                               </span>
                             )}
                           </div>

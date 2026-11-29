@@ -6,16 +6,22 @@ import {
   Award,
   Backpack,
   CheckCircle2,
+  Crown,
+  GitBranch,
   Hammer,
   Home,
   Lock,
+  Puzzle,
   Sparkles,
   Trophy,
   X,
 } from 'lucide-react';
 import { ADVENTURE_STAGES, GAME_ITEMS } from '../data/singasariData';
-import { ItemId, MapStage, PlayerProgress } from '../types/game';
+import { HERO_BADGES, evaluateUnlockedBadges, getActiveHeroTitle } from '../data/badgesData';
+import { ItemId, MapStage, MiniGameId, PlayerProgress } from '../types/game';
 import { audioEngine } from '../utils/audio';
+import { ArtifactPuzzleMiniGame } from './ArtifactPuzzleMiniGame';
+import { LineageMiniGame } from './LineageMiniGame';
 import { ArtifactIllustration } from './svg/ArtifactIllustration';
 import { CharacterAvatar } from './svg/CharacterAvatar';
 import { GameItemIcon } from './svg/GameItemIcon';
@@ -24,6 +30,8 @@ interface AdventureGameModeProps {
   onBackMenu: () => void;
   progress: PlayerProgress;
   onCompleteStage: (stageId: number, scoreEarned: number, rewardItems: ItemId[]) => void;
+  onCompleteMiniGame: (miniGameId: MiniGameId, scoreEarned: number, puzzleArtifactId?: string) => void;
+  onOpenBadges: () => void;
 }
 
 const TIMELINE_KINGS = [
@@ -65,8 +73,11 @@ export const AdventureGameMode: React.FC<AdventureGameModeProps> = ({
   onBackMenu,
   progress,
   onCompleteStage,
+  onCompleteMiniGame,
+  onOpenBadges,
 }) => {
   const [activeStage, setActiveStage] = useState<MapStage | null>(null);
+  const [activeMiniGame, setActiveMiniGame] = useState<MiniGameId | null>(null);
   const [showBag, setShowBag] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [selectedBagItem, setSelectedBagItem] = useState<ItemId>('tas_ransel');
@@ -113,6 +124,7 @@ export const AdventureGameMode: React.FC<AdventureGameModeProps> = ({
 
   const startStage = (stage: MapStage) => {
     audioEngine.playSfx('click');
+    setActiveMiniGame(null);
     setActiveStage(stage);
     setStageSummary(null);
     setQIndex(0);
@@ -351,6 +363,10 @@ export const AdventureGameMode: React.FC<AdventureGameModeProps> = ({
 
   const totalCollectedItems = Object.keys(progress.inventory).length;
   const bagItemDetail = GAME_ITEMS.find((i) => i.id === selectedBagItem) || GAME_ITEMS[0];
+  const unlockedBadges = evaluateUnlockedBadges(progress);
+  const activeHeroTitle = getActiveHeroTitle(progress);
+  const solvedPuzzles = progress.solvedPuzzles || [];
+  const lineageDone = Boolean(progress.completedMiniGames?.includes('lineage_match'));
 
   return (
     <div className="min-h-screen w-full bg-[#dcecc9] flex flex-col">
@@ -358,12 +374,13 @@ export const AdventureGameMode: React.FC<AdventureGameModeProps> = ({
       <header className="w-full bg-[#4a2f1a] text-amber-100 border-b-4 border-[#2b1d12] px-4 sm:px-8 py-3">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            {activeStage ? (
+            {activeStage || activeMiniGame ? (
               <button
                 type="button"
                 onClick={() => {
                   audioEngine.playSfx('click');
                   setActiveStage(null);
+                  setActiveMiniGame(null);
                 }}
                 className="px-3.5 py-2 rounded-xl bg-[#6b4226] hover:bg-[#7c4d2d] text-amber-100 text-sm font-semibold flex items-center gap-2 cursor-pointer"
               >
@@ -391,7 +408,18 @@ export const AdventureGameMode: React.FC<AdventureGameModeProps> = ({
             <span className="font-mono-num">Pos: {progress.completedStages.length}/8</span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                audioEngine.playSfx('click');
+                onOpenBadges();
+              }}
+              className="px-3.5 py-2 rounded-xl bg-purple-700 hover:bg-purple-600 text-white text-sm font-bold flex items-center gap-2 cursor-pointer"
+            >
+              <Award className="w-4 h-4 text-amber-300" />
+              <span>Lencana ({unlockedBadges.length}/{HERO_BADGES.length})</span>
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -419,7 +447,7 @@ export const AdventureGameMode: React.FC<AdventureGameModeProps> = ({
       </header>
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 flex flex-col justify-center">
-        {!activeStage ? (
+        {!activeStage && !activeMiniGame ? (
           /* PETA GAME ADVENTURE BOARD matching Gambar 3.4.6 Peta Game */
           <div className="rounded-3xl border-4 border-[#5c3d24] bg-[#f7ecda] shadow-2xl p-4 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -519,11 +547,78 @@ export const AdventureGameMode: React.FC<AdventureGameModeProps> = ({
               })}
             </div>
 
-            {/* Bottom Collected Items Preview Bar */}
+            {/* Mini-Game Spesial Section (Langsung Dapat Dimainkan) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-4 rounded-2xl bg-[#efe1c6] border-2 border-[#cfb68d] flex items-center justify-between gap-4">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="w-11 h-11 rounded-xl bg-emerald-700 text-white flex items-center justify-center shrink-0 shadow">
+                    <Puzzle className="w-6 h-6" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-emerald-800">
+                      Mini-Game 1 · {solvedPuzzles.length}/3 Peninggalan Terpugar
+                    </p>
+                    <h2 className="font-display text-base sm:text-lg font-bold text-[#2b1d12] leading-snug">
+                      Susun Puzzle Peninggalan Sejarah
+                    </h2>
+                    <p className="text-xs text-[#5c3d24] mt-0.5">
+                      Rangkai Candi Singasari, Pradnyaparamitha & Dwarapala untuk Lencana Pemugar Sejarah.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioEngine.playSfx('click');
+                    setActiveMiniGame('artifact_puzzle');
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-display font-bold text-xs sm:text-sm whitespace-nowrap shrink-0 cursor-pointer shadow"
+                >
+                  Mainkan Puzzle
+                </button>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-[#efe1c6] border-2 border-[#cfb68d] flex items-center justify-between gap-4">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="w-11 h-11 rounded-xl bg-sky-700 text-white flex items-center justify-center shrink-0 shadow">
+                    <GitBranch className="w-6 h-6" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-sky-800">
+                      Mini-Game 2 · {lineageDone ? 'Silsilah Terkuasai ✓' : 'Tantangan Dinasti Rajasa'}
+                    </p>
+                    <h2 className="font-display text-base sm:text-lg font-bold text-[#2b1d12] leading-snug">
+                      Mencocokkan Garis Silsilah
+                    </h2>
+                    <p className="text-xs text-[#5c3d24] mt-0.5">
+                      Hubungkan Ken Arok hingga Raden Wijaya untuk Gelar Penjaga Silsilah Wangsa Rajasa.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioEngine.playSfx('click');
+                    setActiveMiniGame('lineage_match');
+                  }}
+                  className="px-4 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-600 text-white font-display font-bold text-xs sm:text-sm whitespace-nowrap shrink-0 cursor-pointer shadow"
+                >
+                  Mainkan Silsilah
+                </button>
+              </div>
+            </div>
+
+            {/* Bottom Collected Items Preview Bar & Hero Title */}
             <div className="p-3.5 rounded-xl bg-[#efe1c6] border-2 border-[#cfb68d] flex flex-wrap items-center justify-between gap-3">
-              <span className="text-xs sm:text-sm font-bold text-[#432c19]">
-                Koleksi Item Skripsi ({totalCollectedItems}/15):
-              </span>
+              <div>
+                <span className="text-xs sm:text-sm font-bold text-[#432c19]">
+                  Koleksi Item Skripsi ({totalCollectedItems}/15)
+                </span>
+                <p className="text-[11px] font-semibold text-amber-800 flex items-center gap-1 mt-0.5">
+                  <Crown className="w-3.5 h-3.5 text-amber-600" />
+                  <span>Gelar Pahlawan Saat Ini: {activeHeroTitle}</span>
+                </p>
+              </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 {GAME_ITEMS.map((item) => {
                   const owned = Boolean(progress.inventory[item.id]);
@@ -549,7 +644,48 @@ export const AdventureGameMode: React.FC<AdventureGameModeProps> = ({
               </div>
             </div>
           </div>
-        ) : stageSummary ? (
+        ) : activeMiniGame ? (
+          /* ACTIVE SPECIAL MINI-GAME VIEW */
+          <div className="rounded-3xl border-4 border-[#5c3d24] bg-[#f7ecda] shadow-2xl p-5 sm:p-7 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d6be96] pb-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                  Mini-Game Spesial Kerajaan Singasari
+                </p>
+                <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#2b1d12]">
+                  {activeMiniGame === 'artifact_puzzle'
+                    ? 'Susun Puzzle Peninggalan Sejarah'
+                    : 'Mencocokkan Garis Silsilah Wangsa Rajasa'}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.playSfx('click');
+                  onOpenBadges();
+                }}
+                className="px-4 py-2 rounded-xl bg-purple-700 hover:bg-purple-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Award className="w-4 h-4 text-amber-300" />
+                <span>Lihat Lencana ({unlockedBadges.length}/{HERO_BADGES.length})</span>
+              </button>
+            </div>
+
+            {activeMiniGame === 'artifact_puzzle' ? (
+              <ArtifactPuzzleMiniGame
+                solvedPuzzles={solvedPuzzles}
+                onSolvePuzzle={(artifactId, scoreEarned) =>
+                  onCompleteMiniGame('artifact_puzzle', scoreEarned, artifactId)
+                }
+              />
+            ) : (
+              <LineageMiniGame
+                alreadyCompleted={lineageDone}
+                onComplete={(scoreEarned) => onCompleteMiniGame('lineage_match', scoreEarned)}
+              />
+            )}
+          </div>
+        ) : stageSummary && activeStage ? (
           /* STAGE VICTORY SUMMARY */
           <div className="max-w-xl mx-auto w-full rounded-3xl border-4 border-[#5c3d24] bg-[#f7ecda] shadow-2xl p-6 sm:p-8 text-center space-y-5">
             <div className="w-16 h-16 rounded-full bg-amber-400 border-4 border-[#5c3d24] flex items-center justify-center mx-auto shadow">
@@ -602,7 +738,7 @@ export const AdventureGameMode: React.FC<AdventureGameModeProps> = ({
               </button>
             </div>
           </div>
-        ) : (
+        ) : activeStage ? (
           /* ACTIVE STAGE PLAY VIEW */
           <div className="rounded-3xl border-4 border-[#5c3d24] bg-[#f7ecda] shadow-2xl p-5 sm:p-7 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d6be96] pb-4">
@@ -1040,7 +1176,7 @@ export const AdventureGameMode: React.FC<AdventureGameModeProps> = ({
               </div>
             )}
           </div>
-        )}
+        ) : null}
       </main>
 
       {/* TAS ITEM MODAL (Full 15 Items Inventory & Reference) */}

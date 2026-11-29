@@ -20,6 +20,8 @@ interface ServerLeaderboardEntry {
   completedStagesCount: number;
   completedScenesCount: number;
   collectedItemsCount: number;
+  badgesCount?: number;
+  heroTitle?: string;
   updatedAt: string;
 }
 
@@ -139,6 +141,11 @@ async function startServer() {
       const completedStagesCount = clampInt(body.completedStagesCount, 8);
       const completedScenesCount = clampInt(body.completedScenesCount, 23);
       const collectedItemsCount = clampInt(body.collectedItemsCount, 15);
+      const badgesCount = clampInt(body.badgesCount, 10);
+      const heroTitle =
+        typeof body.heroTitle === 'string' && body.heroTitle.trim()
+          ? body.heroTitle.trim().slice(0, 60)
+          : undefined;
       const nowIso = new Date().toISOString();
 
       const currentEntries = await readLeaderboardFile();
@@ -163,6 +170,11 @@ async function startServer() {
           existingIdx >= 0
             ? Math.max(currentEntries[existingIdx].collectedItemsCount, collectedItemsCount)
             : collectedItemsCount,
+        badgesCount:
+          existingIdx >= 0
+            ? Math.max(currentEntries[existingIdx].badgesCount || 0, badgesCount)
+            : badgesCount,
+        heroTitle: heroTitle || (existingIdx >= 0 ? currentEntries[existingIdx].heroTitle : undefined),
         updatedAt: nowIso,
       };
 

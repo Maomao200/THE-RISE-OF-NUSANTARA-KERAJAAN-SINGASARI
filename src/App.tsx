@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AdventureGameMode } from './components/AdventureGameMode';
+import { BadgesModal, BadgeUnlockPopup } from './components/BadgesModal';
 import { EncyclopediaMode } from './components/EncyclopediaMode';
 import { GuideModal } from './components/GuideModal';
 import { HistoryStoryMode } from './components/HistoryStoryMode';
@@ -7,7 +8,17 @@ import { LeaderboardMode } from './components/LeaderboardMode';
 import { MainMenu } from './components/MainMenu';
 import { PlayerRegistrationModal } from './components/PlayerRegistrationModal';
 import { SettingsModal } from './components/SettingsModal';
-import { AppView, AudioSettings, ItemId, LeaderboardEntry, PlayerProfile, PlayerProgress } from './types/game';
+import { HERO_BADGES, evaluateUnlockedBadges, getActiveHeroTitle } from './data/badgesData';
+import {
+  AppView,
+  AudioSettings,
+  HeroBadge,
+  ItemId,
+  LeaderboardEntry,
+  MiniGameId,
+  PlayerProfile,
+  PlayerProgress,
+} from './types/game';
 import { audioEngine } from './utils/audio';
 
 const STORAGE_KEY = 'rise_of_nusantara_singasari_v1';
@@ -25,6 +36,10 @@ const INITIAL_PROGRESS: PlayerProgress = {
     tas_ransel: 1,
   },
   totalPoints: 0,
+  completedMiniGames: [],
+  miniGameScores: {},
+  solvedPuzzles: [],
+  unlockedBadges: [],
 };
 
 const INITIAL_AUDIO_SETTINGS: AudioSettings = {
@@ -43,6 +58,8 @@ export default function App() {
   const [view, setView] = useState<AppView>('MENU');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [badgesOpen, setBadgesOpen] = useState(false);
+  const [badgeQueue, setBadgeQueue] = useState<HeroBadge[]>([]);
   const [switchPlayerOpen, setSwitchPlayerOpen] = useState(false);
 
   const [playerProfile, setPlayerProfile] = useState<PlayerProfile | null>(() => {
@@ -110,11 +127,32 @@ export default function App() {
     return INITIAL_PROGRESS;
   });
 
+  const knownBadgesRef = useRef<Set<string>>(new Set(evaluateUnlockedBadges(progress)));
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
     } catch {
       // Ignore storage write issues
+    }
+  }, [progress]);
+
+  useEffect(() => {
+    const evaluatedIds = evaluateUnlockedBadges(progress);
+    const newlyEarnedIds = evaluatedIds.filter((id) => !knownBadgesRef.current.has(id));
+    if (newlyEarnedIds.length > 0) {
+      newlyEarnedIds.forEach((id) => knownBadgesRef.current.add(id));
+      const newBadges = newlyEarnedIds
+        .map((id) => HERO_BADGES.find((b) => b.id === id))
+        .filter((b): b is HeroBadge => Boolean(b));
+      if (newBadges.length > 0) {
+        audioEngine.playSfx('victory');
+        setBadgeQueue((prev) => [...prev, ...newBadges]);
+      }
+      setProgress((prev) => ({
+        ...prev,
+        unlockedBadges: Array.from(new Set([...(prev.unlockedBadges || []), ...evaluatedIds])),
+      }));
     }
   }, [progress]);
 
@@ -197,6 +235,8 @@ export default function App() {
 
   const syncPlayerToLeaderboard = useCallback(
     async (profile: PlayerProfile, currentProgress: PlayerProgress) => {
+      const unlockedBadges = evaluateUnlockedBadges(currentProgress);
+      const heroTitle = getActiveHeroTitle(currentProgress);
       const payload = {
         id: profile.id,
         nama: profile.nama,
@@ -206,6 +246,8 @@ export default function App() {
         completedStagesCount: currentProgress.completedStages.length,
         completedScenesCount: currentProgress.completedScenes.length,
         collectedItemsCount: Object.keys(currentProgress.inventory).length,
+        badgesCount: unlockedBadges.length,
+        heroTitle,
       };
 
       try {
@@ -280,6 +322,8 @@ export default function App() {
     }
 
     if (isDifferentPlayer) {
+      knownBadgesRef.current = new Set();
+      setBadgeQueue([]);
       setProgress(INITIAL_PROGRESS);
       try {
         localStorage.removeItem(STORAGE_KEY);
@@ -354,8 +398,48 @@ export default function App() {
     });
   };
 
+  const handleCompleteMiniGame = (
+    miniGameId: MiniGameId,
+    scoreEarned: number,
+    puzzleArtifactId?: string
+  ) => {
+    setProgress((prev) => {
+      const prevCompleted = prev.completedMiniGames || [];
+      const nextCompleted = prevCompleted.includes(miniGameId)
+        ? prevCompleted
+        : [...prevCompleted, miniGameId];
+
+      const prevSolvedPuzzles = prev.solvedPuzzles || [];
+      const nextSolvedPuzzles =
+        puzzleArtifactId && !prevSolvedPuzzles.includes(puzzleArtifactId)
+          ? [...prevSolvedPuzzles, puzzleArtifactId]
+          : prevSolvedPuzzles;
+
+      const prevMiniScores = prev.miniGameScores || {};
+      const prevBest = prevMiniScores[miniGameId] || 0;
+      const bestScore = Math.max(prevBest, scoreEarned);
+      const isNewPuzzleSlice =
+        miniGameId === 'artifact_puzzle' &&
+        Boolean(puzzleArtifactId) &&
+        !prevSolvedPuzzles.includes(puzzleArtifactId!);
+      const deltaPoints = isNewPuzzleSlice
+        ? scoreEarned
+        : Math.max(0, bestScore - prevBest);
+
+      return {
+        ...prev,
+        completedMiniGames: nextCompleted,
+        miniGameScores: { ...prevMiniScores, [miniGameId]: bestScore },
+        solvedPuzzles: nextSolvedPuzzles,
+        totalPoints: prev.totalPoints + deltaPoints,
+      };
+    });
+  };
+
   const handleResetProgress = () => {
     audioEngine.playSfx('click');
+    knownBadgesRef.current = new Set();
+    setBadgeQueue([]);
     setProgress(INITIAL_PROGRESS);
     localStorage.removeItem(STORAGE_KEY);
     setSettingsOpen(false);
@@ -373,6 +457,10 @@ export default function App() {
           onOpenGuide={() => {
             audioEngine.playSfx('click');
             setGuideOpen(true);
+          }}
+          onOpenBadges={() => {
+            audioEngine.playSfx('click');
+            setBadgesOpen(true);
           }}
           onSwitchPlayer={() => {
             audioEngine.playSfx('click');
@@ -411,6 +499,8 @@ export default function App() {
           onBackMenu={() => handleNavigate('MENU')}
           progress={progress}
           onCompleteStage={handleCompleteStage}
+          onCompleteMiniGame={handleCompleteMiniGame}
+          onOpenBadges={() => setBadgesOpen(true)}
         />
       )}
 
@@ -425,6 +515,22 @@ export default function App() {
           onRefresh={fetchLeaderboard}
         />
       )}
+
+      <BadgesModal
+        open={badgesOpen}
+        onClose={() => setBadgesOpen(false)}
+        progress={progress}
+        playerName={playerProfile?.nama}
+      />
+
+      <BadgeUnlockPopup
+        badge={badgeQueue[0] || null}
+        onClose={() => setBadgeQueue((prev) => prev.slice(1))}
+        onOpenGallery={() => {
+          setBadgeQueue((prev) => prev.slice(1));
+          setBadgesOpen(true);
+        }}
+      />
 
       <PlayerRegistrationModal
         open={!playerProfile || switchPlayerOpen}

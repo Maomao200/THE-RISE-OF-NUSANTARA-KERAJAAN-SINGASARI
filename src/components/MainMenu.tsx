@@ -1,13 +1,15 @@
 import React from 'react';
-import { BookOpen, Compass, Gamepad2, HelpCircle, Settings, Trophy, UserCheck, Volume2 } from 'lucide-react';
+import { Award, BookOpen, Compass, Crown, Gamepad2, HelpCircle, Settings, Trophy, UserCheck, Volume2 } from 'lucide-react';
 import { AppView, PlayerProfile, PlayerProgress } from '../types/game';
 import { GameItemIcon } from './svg/GameItemIcon';
 import { GAME_ITEMS } from '../data/singasariData';
+import { HERO_BADGES, evaluateUnlockedBadges, getActiveHeroTitle } from '../data/badgesData';
 
 interface MainMenuProps {
   onNavigate: (view: AppView) => void;
   onOpenSettings: () => void;
   onOpenGuide: () => void;
+  onOpenBadges: () => void;
   onSwitchPlayer: () => void;
   playerProfile: PlayerProfile | null;
   progress: PlayerProgress;
@@ -19,6 +21,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onNavigate,
   onOpenSettings,
   onOpenGuide,
+  onOpenBadges,
   onSwitchPlayer,
   playerProfile,
   progress,
@@ -26,6 +29,8 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   onToggleBgm,
 }) => {
   const collectedCount = Object.keys(progress.inventory).length;
+  const unlockedBadges = evaluateUnlockedBadges(progress);
+  const activeHeroTitle = getActiveHeroTitle(progress);
 
   return (
     <div className="min-h-screen w-full bg-gradient-to-b from-[#bae6fd] via-[#e0f2fe] to-[#d9f99d] flex flex-col">
@@ -137,20 +142,26 @@ export const MainMenu: React.FC<MainMenuProps> = ({
 
                 {/* Active Player Strip */}
                 {playerProfile && (
-                  <div className="mb-4 pb-3 border-b border-[#d6c29f] flex items-center justify-between gap-2 text-xs text-[#432c19]">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <UserCheck className="w-4 h-4 text-emerald-700 shrink-0" />
-                      <span className="font-semibold truncate">
-                        {playerProfile.nama} · Absen {playerProfile.noAbsen} · Kelas {playerProfile.kelas}
-                      </span>
+                  <div className="mb-4 pb-3 border-b border-[#d6c29f] space-y-1.5 text-xs text-[#432c19]">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <UserCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+                        <span className="font-semibold truncate">
+                          {playerProfile.nama} · Absen {playerProfile.noAbsen} · Kelas {playerProfile.kelas}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={onSwitchPlayer}
+                        className="px-2.5 py-1 rounded-lg bg-[#e6d3b1] hover:bg-[#dac399] text-[#2b1d12] font-bold whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        Ganti Pemain
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={onSwitchPlayer}
-                      className="px-2.5 py-1 rounded-lg bg-[#e6d3b1] hover:bg-[#dac399] text-[#2b1d12] font-bold whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      Ganti Pemain
-                    </button>
+                    <p className="flex items-center gap-1.5 font-bold text-amber-800">
+                      <Crown className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                      <span className="truncate">Gelar: {activeHeroTitle}</span>
+                    </p>
                   </div>
                 )}
 
@@ -186,9 +197,23 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   >
                     <span className="flex items-center gap-3">
                       <Gamepad2 className="w-5 h-5" />
-                      <span>Permainan & Peta Item</span>
+                      <span>Permainan & Mini-Game</span>
                     </span>
-                    <span className="text-xs font-sans bg-black/20 px-2.5 py-1 rounded-md">8 Pos Misi</span>
+                    <span className="text-xs font-sans bg-black/20 px-2.5 py-1 rounded-md">8 Pos & Puzzle</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onOpenBadges}
+                    className="w-full py-3 px-5 rounded-xl bg-gradient-to-r from-[#6d28d9] to-[#7c3aed] text-white font-display text-lg font-semibold shadow-md hover:brightness-105 active:scale-[0.99] transition-all flex items-center justify-between cursor-pointer"
+                  >
+                    <span className="flex items-center gap-3">
+                      <Award className="w-5 h-5 text-amber-300" />
+                      <span>Lencana Pahlawan</span>
+                    </span>
+                    <span className="text-xs font-sans bg-black/20 px-2.5 py-1 rounded-md font-mono-num">
+                      {unlockedBadges.length}/{HERO_BADGES.length} Lencana
+                    </span>
                   </button>
 
                   <button

@@ -17,6 +17,8 @@ export interface LeaderboardEntry {
   completedStagesCount: number;
   completedScenesCount: number;
   collectedItemsCount: number;
+  badgesCount?: number;
+  heroTitle?: string;
   updatedAt: string;
 }
 
@@ -161,6 +163,31 @@ export interface AudioSettings {
   volume: number;
 }
 
+export type MiniGameId = 'artifact_puzzle' | 'lineage_match';
+
+export type BadgeIconType =
+  | 'sword'
+  | 'hammer'
+  | 'scroll'
+  | 'crown'
+  | 'shield'
+  | 'puzzle'
+  | 'tree'
+  | 'coin'
+  | 'book'
+  | 'nusantara';
+
+export interface HeroBadge {
+  id: string;
+  title: string;
+  heroTitle: string;
+  category: 'Babak Misi' | 'Item Spesifik' | 'Mini-Game' | 'Koleksi Agung 15 Item';
+  description: string;
+  requirementText: string;
+  colorTheme: 'amber' | 'emerald' | 'sky' | 'crimson' | 'purple' | 'gold';
+  iconType: BadgeIconType;
+}
+
 export interface PlayerProgress {
   completedScenes: number[];
   discoveredHotspots: number[];
@@ -168,4 +195,8 @@ export interface PlayerProgress {
   stageScores: Record<number, number>;
   inventory: Partial<Record<ItemId, number>>;
   totalPoints: number;
+  completedMiniGames?: MiniGameId[];
+  miniGameScores?: Partial<Record<MiniGameId, number>>;
+  solvedPuzzles?: string[];
+  unlockedBadges?: string[];
 }
