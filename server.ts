@@ -4,12 +4,14 @@ import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const DATA_DIR = path.resolve(__dirname, 'data');
 const LEADERBOARD_FILE = path.join(DATA_DIR, 'leaderboard.json');
+const SUPABASE_LEADERBOARD_TABLE = 'leaderboard';
 
 interface ServerLeaderboardEntry {
   id: string;
@@ -23,6 +25,20 @@ interface ServerLeaderboardEntry {
   badgesCount?: number;
   heroTitle?: string;
   updatedAt: string;
+}
+
+interface SupabaseLeaderboardRow {
+  id: string;
+  nama: string;
+  no_absen: string;
+  kelas: string;
+  total_points: number;
+  completed_stages_count: number;
+  completed_scenes_count: number;
+  collected_items_count: number;
+  badges_count: number | null;
+  hero_title: string | null;
+  updated_at: string;
 }
 
 function sortLeaderboard(entries: ServerLeaderboardEntry[]): ServerLeaderboardEntry[] {
@@ -39,6 +55,85 @@ function sortLeaderboard(entries: ServerLeaderboardEntry[]): ServerLeaderboardEn
     }
     return a.updatedAt.localeCompare(b.updatedAt);
   });
+}
+
+function rowToEntry(row: SupabaseLeaderboardRow): ServerLeaderboardEntry {
+  return {
+    id: String(row.id),
+    nama: String(row.nama),
+    noAbsen: String(row.no_absen),
+    kelas: String(row.kelas),
+    totalPoints: Number(row.total_points) || 0,
+    completedStagesCount: Number(row.completed_stages_count) || 0,
+    completedScenesCount: Number(row.completed_scenes_count) || 0,
+    collectedItemsCount: Number(row.collected_items_count) || 0,
+    badgesCount: typeof row.badges_count === 'number' ? row.badges_count : 0,
+    heroTitle: row.hero_title ? String(row.hero_title) : undefined,
+    updatedAt: row.updated_at ? String(row.updated_at) : new Date().toISOString(),
+  };
+}
+
+function entryToRow(entry: ServerLeaderboardEntry): SupabaseLeaderboardRow {
+  return {
+    id: entry.id,
+    nama: entry.nama,
+    no_absen: entry.noAbsen,
+    kelas: entry.kelas,
+    total_points: entry.totalPoints,
+    completed_stages_count: entry.completedStagesCount,
+    completed_scenes_count: entry.completedScenesCount,
+    collected_items_count: entry.collectedItemsCount,
+    badges_count: entry.badgesCount ?? 0,
+    hero_title: entry.heroTitle ?? null,
+    updated_at: entry.updatedAt,
+  };
+}
+
+let cachedSupabaseClient: SupabaseClient | null | undefined;
+
+function getSupabaseClient(): SupabaseClient | null {
+  if (cachedSupabaseClient !== undefined) {
+    return cachedSupabaseClient;
+  }
+
+  const rawUrl = (process.env.SUPABASE_URL || '').trim();
+  const rawKey = (
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SECRET_KEY ||
+    ''
+  ).trim();
+
+  if (!rawUrl || !rawKey) {
+    cachedSupabaseClient = null;
+    return null;
+  }
+
+  let normalizedUrl = rawUrl;
+  try {
+    const parsedUrl = new URL(rawUrl);
+    if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
+      console.error('Invalid SUPABASE_URL protocol');
+      cachedSupabaseClient = null;
+      return null;
+    }
+    if (parsedUrl.hostname.endsWith('.supabase.co') || parsedUrl.hostname.endsWith('.supabase.in')) {
+      normalizedUrl = parsedUrl.origin;
+    } else {
+      normalizedUrl = `${parsedUrl.origin}${parsedUrl.pathname.replace(/\/+$/, '')}`;
+    }
+  } catch {
+    console.error('Invalid SUPABASE_URL format');
+    cachedSupabaseClient = null;
+    return null;
+  }
+
+  cachedSupabaseClient = createClient(normalizedUrl, rawKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+    },
+  });
+  return cachedSupabaseClient;
 }
 
 let writeQueue: Promise<void> = Promise.resolve();
@@ -63,6 +158,62 @@ async function writeLeaderboardFile(entries: ServerLeaderboardEntry[]): Promise<
   };
   writeQueue = writeQueue.then(runWrite, runWrite);
   return writeQueue;
+}
+
+async function fetchLeaderboardFromSupabase(
+  supabase: SupabaseClient
+): Promise<ServerLeaderboardEntry[]> {
+  const { data, error } = await supabase
+    .from(SUPABASE_LEADERBOARD_TABLE)
+    .select(
+      'id, nama, no_absen, kelas, total_points, completed_stages_count, completed_scenes_count, collected_items_count, badges_count, hero_title, updated_at'
+    )
+    .order('total_points', { ascending: false })
+    .order('completed_stages_count', { ascending: false })
+    .order('completed_scenes_count', { ascending: false })
+    .order('collected_items_count', { ascending: false })
+    .order('updated_at', { ascending: true })
+    .limit(500);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const rows = Array.isArray(data) ? (data as SupabaseLeaderboardRow[]) : [];
+  return sortLeaderboard(rows.map(rowToEntry));
+}
+
+let seededLocalToSupabase = false;
+
+async function ensureSupabaseSeededFromLocal(supabase: SupabaseClient): Promise<void> {
+  if (seededLocalToSupabase) return;
+  seededLocalToSupabase = true;
+  try {
+    const { count, error: countError } = await supabase
+      .from(SUPABASE_LEADERBOARD_TABLE)
+      .select('id', { count: 'exact', head: true });
+
+    if (countError) {
+      seededLocalToSupabase = false;
+      console.error('Supabase initial count check failed:', countError.message);
+      return;
+    }
+
+    if ((count ?? 0) === 0) {
+      const localEntries = await readLeaderboardFile();
+      if (localEntries.length > 0) {
+        const { error: seedError } = await supabase
+          .from(SUPABASE_LEADERBOARD_TABLE)
+          .upsert(localEntries.map(entryToRow), { onConflict: 'id' });
+        if (seedError) {
+          console.error('Supabase initial seed failed:', seedError.message);
+        }
+      }
+    }
+  } catch (err) {
+    seededLocalToSupabase = false;
+    console.error('Supabase seed check error:', err);
+  }
 }
 
 const DEFAULT_NARRATOR_VOICE_PROFILE = {
@@ -94,9 +245,42 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '15mb' }));
 
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    await ensureSupabaseSeededFromLocal(supabase);
+  }
+
   // Health check
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, voiceProfile: cachedVoiceProfile });
+  app.get('/api/health', async (_req, res) => {
+    const db = getSupabaseClient();
+    let supabaseStatus: 'not_configured' | 'connected' | 'error' = 'not_configured';
+    let supabaseMessage: string | undefined;
+
+    if (db) {
+      try {
+        const { error } = await db
+          .from(SUPABASE_LEADERBOARD_TABLE)
+          .select('id')
+          .limit(1);
+        if (error) {
+          supabaseStatus = 'error';
+          supabaseMessage = error.message;
+        } else {
+          supabaseStatus = 'connected';
+        }
+      } catch (err) {
+        supabaseStatus = 'error';
+        supabaseMessage = err instanceof Error ? err.message : 'Unknown connection error';
+      }
+    }
+
+    res.json({
+      ok: true,
+      leaderboardStorage: db ? 'supabase' : 'local-file',
+      supabaseStatus,
+      supabaseMessage,
+      voiceProfile: cachedVoiceProfile,
+    });
   });
 
   await fs.mkdir(DATA_DIR, { recursive: true });
@@ -105,11 +289,19 @@ async function startServer() {
   app.get('/api/leaderboard', async (_req, res) => {
     try {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      const db = getSupabaseClient();
+      if (db) {
+        await ensureSupabaseSeededFromLocal(db);
+        const entries = await fetchLeaderboardFromSupabase(db);
+        res.json({ entries, storage: 'supabase' });
+        return;
+      }
       const entries = await readLeaderboardFile();
-      res.json({ entries });
+      res.json({ entries, storage: 'local-file' });
     } catch (error) {
-      console.error('Leaderboard read error:', error);
-      res.status(500).json({ error: 'Gagal memuat papan ranking pemain.' });
+      const msg = error instanceof Error ? error.message : 'Unknown error';
+      console.error('Leaderboard read error:', msg);
+      res.status(500).json({ error: `Gagal memuat papan ranking pemain (${msg}).` });
     }
   });
 
@@ -147,6 +339,57 @@ async function startServer() {
           ? body.heroTitle.trim().slice(0, 60)
           : undefined;
       const nowIso = new Date().toISOString();
+
+      const db = getSupabaseClient();
+      if (db) {
+        const { data: existingData, error: lookupError } = await db
+          .from(SUPABASE_LEADERBOARD_TABLE)
+          .select(
+            'id, nama, no_absen, kelas, total_points, completed_stages_count, completed_scenes_count, collected_items_count, badges_count, hero_title, updated_at'
+          )
+          .eq('id', id)
+          .maybeSingle();
+
+        if (lookupError) {
+          throw new Error(lookupError.message);
+        }
+
+        const existing = existingData ? rowToEntry(existingData as SupabaseLeaderboardRow) : null;
+
+        const nextEntry: ServerLeaderboardEntry = {
+          id,
+          nama,
+          noAbsen,
+          kelas,
+          totalPoints: existing ? Math.max(existing.totalPoints, totalPoints) : totalPoints,
+          completedStagesCount: existing
+            ? Math.max(existing.completedStagesCount, completedStagesCount)
+            : completedStagesCount,
+          completedScenesCount: existing
+            ? Math.max(existing.completedScenesCount, completedScenesCount)
+            : completedScenesCount,
+          collectedItemsCount: existing
+            ? Math.max(existing.collectedItemsCount, collectedItemsCount)
+            : collectedItemsCount,
+          badgesCount: existing
+            ? Math.max(existing.badgesCount || 0, badgesCount)
+            : badgesCount,
+          heroTitle: heroTitle || existing?.heroTitle,
+          updatedAt: nowIso,
+        };
+
+        const { error: upsertError } = await db
+          .from(SUPABASE_LEADERBOARD_TABLE)
+          .upsert(entryToRow(nextEntry), { onConflict: 'id' });
+
+        if (upsertError) {
+          throw new Error(upsertError.message);
+        }
+
+        const sorted = await fetchLeaderboardFromSupabase(db);
+        res.json({ entry: nextEntry, entries: sorted, storage: 'supabase' });
+        return;
+      }
 
       const currentEntries = await readLeaderboardFile();
       const existingIdx = currentEntries.findIndex((item) => item.id === id);
@@ -186,7 +429,7 @@ async function startServer() {
 
       const sorted = sortLeaderboard(currentEntries);
       await writeLeaderboardFile(sorted);
-      res.json({ entry: nextEntry, entries: sorted });
+      res.json({ entry: nextEntry, entries: sorted, storage: 'local-file' });
     } catch (error) {
       console.error('Leaderboard write error:', error);
       res.status(500).json({ error: 'Gagal menyimpan skor ke papan ranking.' });

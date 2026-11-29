@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AdventureGameMode } from './components/AdventureGameMode';
 import { BadgesModal, BadgeUnlockPopup } from './components/BadgesModal';
+import { DatabaseStatusToast, DatabaseToastState } from './components/DatabaseStatusToast';
 import { EncyclopediaMode } from './components/EncyclopediaMode';
 import { GuideModal } from './components/GuideModal';
 import { HistoryStoryMode } from './components/HistoryStoryMode';
@@ -97,6 +98,9 @@ export default function App() {
   });
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
   const [leaderboardError, setLeaderboardError] = useState<string | null>(null);
+  const [dbToast, setDbToast] = useState<DatabaseToastState | null>(null);
+  const [dbRetrying, setDbRetrying] = useState(false);
+  const dbToastErrorActiveRef = useRef(false);
 
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(() => {
     try {
@@ -186,6 +190,33 @@ export default function App() {
       .catch(() => {});
   }, []);
 
+  useEffect(() => {
+    if (!dbToast || dbToast.variant !== 'success') return;
+    const timer = window.setTimeout(() => {
+      setDbToast((current) => (current?.id === dbToast.id ? null : current));
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, [dbToast]);
+
+  const extractResponseError = async (res: Response): Promise<string> => {
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      try {
+        const errBody = (await res.json()) as { error?: string };
+        if (errBody?.error && errBody.error.trim()) {
+          return errBody.error.trim();
+        }
+      } catch {
+        // Ignore malformed JSON error payload
+      }
+      return `Server merespons status HTTP ${res.status}`;
+    }
+    if (res.ok) {
+      return 'Server mengembalikan halaman non-JSON (backend API belum aktif)';
+    }
+    return `HTTP ${res.status} (server database tidak dapat diakses)`;
+  };
+
   const fetchLeaderboard = useCallback(async () => {
     setLeaderboardLoading(true);
     setLeaderboardError(null);
@@ -199,16 +230,13 @@ export default function App() {
           cache: 'no-store',
           credentials: 'same-origin',
         });
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
         const contentType = res.headers.get('content-type') || '';
-        if (!contentType.includes('application/json')) {
-          throw new Error('Server mengembalikan halaman non-JSON (backend API belum aktif)');
+        if (!res.ok || !contentType.includes('application/json')) {
+          throw new Error(await extractResponseError(res));
         }
         const data = (await res.json()) as { entries?: LeaderboardEntry[] };
         if (!Array.isArray(data.entries)) {
-          throw new Error('Format data ranking tidak valid');
+          throw new Error('Format data ranking dari server tidak valid');
         }
         setLeaderboardEntries(data.entries);
         setLeaderboardError(null);
@@ -217,19 +245,40 @@ export default function App() {
         } catch {
           // Ignore cache write errors
         }
+        if (dbToastErrorActiveRef.current) {
+          dbToastErrorActiveRef.current = false;
+          setDbToast({
+            id: Date.now(),
+            variant: 'success',
+            operation: 'fetch',
+            title: 'Koneksi Database Pulih',
+            message: 'Data papan ranking berhasil dimuat ulang langsung dari server database.',
+          });
+        }
         setLeaderboardLoading(false);
         return;
       } catch (err) {
-        lastReason = err instanceof Error ? err.message : 'Koneksi gagal';
+        lastReason = err instanceof Error ? err.message : 'Koneksi ke server database gagal';
         if (attempt < maxAttempts) {
           await new Promise((resolve) => setTimeout(resolve, attempt * 800));
         }
       }
     }
 
+    console.error('[fetchLeaderboard] Gagal terhubung ke database:', lastReason);
     setLeaderboardError(
-      `Menampilkan data ranking tersimpan lokal (server ranking belum merespons: ${lastReason}).`
+      `Menampilkan data ranking tersimpan lokal (server database belum merespons: ${lastReason}).`
     );
+    dbToastErrorActiveRef.current = true;
+    setDbToast({
+      id: Date.now(),
+      variant: 'error',
+      operation: 'fetch',
+      title: 'Gagal Memuat Data Ranking',
+      message:
+        'Tidak dapat terhubung ke server database papan ranking. Data cadangan lokal ditampilkan sementara agar kamu tetap bisa melihat progres.',
+      detail: lastReason,
+    });
     setLeaderboardLoading(false);
   }, []);
 
@@ -260,7 +309,7 @@ export default function App() {
         });
         const contentType = res.headers.get('content-type') || '';
         if (!res.ok || !contentType.includes('application/json')) {
-          throw new Error(`HTTP ${res.status}`);
+          throw new Error(await extractResponseError(res));
         }
         const data = (await res.json()) as { entries?: LeaderboardEntry[] };
         if (Array.isArray(data.entries)) {
@@ -271,8 +320,22 @@ export default function App() {
           } catch {
             // Ignore cache write errors
           }
+          if (dbToastErrorActiveRef.current) {
+            dbToastErrorActiveRef.current = false;
+            setDbToast({
+              id: Date.now(),
+              variant: 'success',
+              operation: 'sync',
+              title: 'Skor Tersimpan ke Database',
+              message: 'Progres dan skor terbarumu berhasil disinkronkan ke server database.',
+            });
+          }
         }
-      } catch {
+      } catch (err) {
+        const reason =
+          err instanceof Error ? err.message : 'Koneksi ke server database terputus';
+        console.error('[syncPlayerToLeaderboard] Gagal sinkronisasi ke database:', reason);
+
         // Offline fallback: update local cached leaderboard gracefully
         setLeaderboardEntries((prev) => {
           const entry: LeaderboardEntry = {
@@ -289,10 +352,37 @@ export default function App() {
           }
           return next;
         });
+
+        setLeaderboardError(
+          `Skor tersimpan sementara di perangkat ini (gagal sinkron ke database: ${reason}).`
+        );
+        dbToastErrorActiveRef.current = true;
+        setDbToast({
+          id: Date.now(),
+          variant: 'error',
+          operation: 'sync',
+          title: 'Sinkronisasi Skor Database Gagal',
+          message:
+            'Skor dan progresmu tetap aman tersimpan di perangkat ini, namun belum berhasil dikirim ke server database.',
+          detail: reason,
+        });
       }
     },
     []
   );
+
+  const handleRetryDatabase = useCallback(async () => {
+    setDbRetrying(true);
+    try {
+      if (dbToast?.operation === 'sync' && playerProfile) {
+        await syncPlayerToLeaderboard(playerProfile, progress);
+      } else {
+        await fetchLeaderboard();
+      }
+    } finally {
+      setDbRetrying(false);
+    }
+  }, [dbToast?.operation, fetchLeaderboard, playerProfile, progress, syncPlayerToLeaderboard]);
 
   useEffect(() => {
     fetchLeaderboard();
@@ -549,6 +639,16 @@ export default function App() {
       />
 
       <GuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+
+      <DatabaseStatusToast
+        toast={dbToast}
+        retrying={dbRetrying}
+        onRetry={handleRetryDatabase}
+        onDismiss={() => {
+          dbToastErrorActiveRef.current = false;
+          setDbToast(null);
+        }}
+      />
     </>
   );
 }

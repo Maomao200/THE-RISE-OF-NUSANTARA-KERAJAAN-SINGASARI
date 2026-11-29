@@ -1,6 +1,7 @@
 import {
   ArtifactEntry,
   CharacterEntry,
+  CharacterId,
   GameItem,
   LifeAspectEntry,
   MapStage,
@@ -522,6 +523,28 @@ export const STORY_SCENES: StoryScene[] = [
 export const SCENE_NARRATION_AUDIO: Record<number, string> = Object.fromEntries(
   Array.from({ length: 23 }, (_, idx) => [idx + 1, `/assets/narration/adegan_${idx + 1}.m4a`])
 );
+
+/**
+ * Rekaman suara narator asli per tokoh di Ensiklopedia Raja & Tokoh (16 Tokoh)
+ */
+export const CHARACTER_NARRATION_AUDIO: Record<CharacterId, string> = {
+  tunggul_ametung: '/assets/narration/encyclopedia/tunggul_ametung.m4a',
+  ken_endok: '/assets/narration/encyclopedia/ken_endok.m4a',
+  ken_arok: '/assets/narration/encyclopedia/ken_arok.m4a',
+  pertapa_lohgawe: '/assets/narration/encyclopedia/pertapa_lohgawe.m4a',
+  ken_dedes: '/assets/narration/encyclopedia/ken_dedes.m4a',
+  empu_gandring: '/assets/narration/encyclopedia/empu_gandring.m4a',
+  kertajaya: '/assets/narration/encyclopedia/kertajaya.m4a',
+  anusapati: '/assets/narration/encyclopedia/anusapati.m4a',
+  tohjaya: '/assets/narration/encyclopedia/tohjaya.m4a',
+  ranggawuni: '/assets/narration/encyclopedia/ranggawuni.m4a',
+  mahisa_cempaka: '/assets/narration/encyclopedia/mahisa_cempaka.m4a',
+  lembu_ampal: '/assets/narration/encyclopedia/lembu_ampal.m4a',
+  kertanegara: '/assets/narration/encyclopedia/kertanegara.m4a',
+  raden_wijaya: '/assets/narration/encyclopedia/raden_wijaya.m4a',
+  jayakatwang: '/assets/narration/encyclopedia/jayakatwang.m4a',
+  pranaraja: '/assets/narration/encyclopedia/pranaraja.m4a',
+};
 
 /**
  * Ensiklopedia Raja & Tokoh (Gambar 3.2.1 & 3.4.3 + Konsep Karakter 3.5.1)

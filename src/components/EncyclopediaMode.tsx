@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Compass, GitBranch, Home, Landmark, Loader2, Square, Users, Volume2, X, ZoomIn } from 'lucide-react';
-import { ARTIFACTS_DATA, CHARACTERS_DATA, LIFE_ASPECTS_DATA } from '../data/singasariData';
+import { ARTIFACTS_DATA, CHARACTER_NARRATION_AUDIO, CHARACTERS_DATA, LIFE_ASPECTS_DATA } from '../data/singasariData';
 import { LifeAspectEntry } from '../types/game';
 import { audioEngine, NarrationState } from '../utils/audio';
 import { ArtifactIllustration } from './svg/ArtifactIllustration';
@@ -58,16 +58,21 @@ export const EncyclopediaMode: React.FC<EncyclopediaModeProps> = ({ onBackMenu, 
   const selectedArtifact = ARTIFACTS_DATA.find((a) => a.id === selectedArtifactId) || ARTIFACTS_DATA[0];
   const selectedAspect = LIFE_ASPECTS_DATA.find((l) => l.id === selectedAspectId) || LIFE_ASPECTS_DATA[0];
 
-  const speakEntry = (text: string, entryKey: string) => {
+  const speakEntry = (
+    text: string,
+    entryKey: string,
+    audioUrl?: string,
+    sourceLabel?: string
+  ) => {
     audioEngine.playSfx('click');
     if (activeKey === entryKey && (narrationState.status === 'playing' || narrationState.status === 'loading')) {
       audioEngine.stopNarration();
       setActiveKey(null);
       return;
     }
-    if (narrationEnabled) {
+    if (narrationEnabled || audioUrl) {
       setActiveKey(entryKey);
-      audioEngine.speak(text);
+      audioEngine.speak(text, audioUrl, sourceLabel, Boolean(audioUrl));
     }
   };
 
@@ -342,7 +347,12 @@ export const EncyclopediaMode: React.FC<EncyclopediaModeProps> = ({ onBackMenu, 
                     <button
                       type="button"
                       onClick={() =>
-                        speakEntry(`${selectedChar.name}. ${selectedChar.summary}`, `char_${selectedChar.id}`)
+                        speakEntry(
+                          `${selectedChar.name}. ${selectedChar.summary}`,
+                          `char_${selectedChar.id}`,
+                          CHARACTER_NARRATION_AUDIO[selectedChar.id],
+                          `Rekaman Narator · ${selectedChar.name}`
+                        )
                       }
                       className="px-3 py-1.5 rounded-lg bg-amber-500 text-[#2b1d12] text-xs font-bold flex items-center gap-1.5 hover:bg-amber-400 cursor-pointer"
                     >
@@ -377,6 +387,7 @@ export const EncyclopediaMode: React.FC<EncyclopediaModeProps> = ({ onBackMenu, 
                     key={c.id}
                     type="button"
                     onClick={() => {
+                      audioEngine.stopNarration();
                       setShowLineage(false);
                       setSelectedCharId(c.id);
                       audioEngine.playSfx('click');
