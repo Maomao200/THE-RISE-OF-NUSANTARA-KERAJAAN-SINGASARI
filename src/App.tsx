@@ -151,23 +151,48 @@ export default function App() {
   const fetchLeaderboard = useCallback(async () => {
     setLeaderboardLoading(true);
     setLeaderboardError(null);
-    try {
-      const res = await fetch('/api/leaderboard');
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as { entries?: LeaderboardEntry[] };
-      if (Array.isArray(data.entries)) {
+
+    const maxAttempts = 3;
+    let lastReason = '';
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const res = await fetch('/api/leaderboard', {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+          throw new Error('Server mengembalikan halaman non-JSON (backend API belum aktif)');
+        }
+        const data = (await res.json()) as { entries?: LeaderboardEntry[] };
+        if (!Array.isArray(data.entries)) {
+          throw new Error('Format data ranking tidak valid');
+        }
         setLeaderboardEntries(data.entries);
+        setLeaderboardError(null);
         try {
           localStorage.setItem(LEADERBOARD_CACHE_KEY, JSON.stringify(data.entries));
         } catch {
           // Ignore cache write errors
         }
+        setLeaderboardLoading(false);
+        return;
+      } catch (err) {
+        lastReason = err instanceof Error ? err.message : 'Koneksi gagal';
+        if (attempt < maxAttempts) {
+          await new Promise((resolve) => setTimeout(resolve, attempt * 800));
+        }
       }
-    } catch {
-      setLeaderboardError('Menampilkan data ranking tersimpan (gagal terhubung ke server).');
-    } finally {
-      setLeaderboardLoading(false);
     }
+
+    setLeaderboardError(
+      `Menampilkan data ranking tersimpan lokal (server ranking belum merespons: ${lastReason}).`
+    );
+    setLeaderboardLoading(false);
   }, []);
 
   const syncPlayerToLeaderboard = useCallback(
@@ -187,12 +212,18 @@ export default function App() {
         const res = await fetch('/api/leaderboard', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          cache: 'no-store',
+          credentials: 'same-origin',
           body: JSON.stringify(payload),
         });
-        if (!res.ok) return;
+        const contentType = res.headers.get('content-type') || '';
+        if (!res.ok || !contentType.includes('application/json')) {
+          throw new Error(`HTTP ${res.status}`);
+        }
         const data = (await res.json()) as { entries?: LeaderboardEntry[] };
         if (Array.isArray(data.entries)) {
           setLeaderboardEntries(data.entries);
+          setLeaderboardError(null);
           try {
             localStorage.setItem(LEADERBOARD_CACHE_KEY, JSON.stringify(data.entries));
           } catch {
@@ -209,6 +240,11 @@ export default function App() {
           const idx = prev.findIndex((p) => p.id === entry.id);
           const next = idx >= 0 ? prev.map((p, i) => (i === idx ? entry : p)) : [...prev, entry];
           next.sort((a, b) => b.totalPoints - a.totalPoints);
+          try {
+            localStorage.setItem(LEADERBOARD_CACHE_KEY, JSON.stringify(next));
+          } catch {
+            // Ignore cache write errors
+          }
           return next;
         });
       }

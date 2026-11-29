@@ -39,6 +39,8 @@ function sortLeaderboard(entries: ServerLeaderboardEntry[]): ServerLeaderboardEn
   });
 }
 
+let writeQueue: Promise<void> = Promise.resolve();
+
 async function readLeaderboardFile(): Promise<ServerLeaderboardEntry[]> {
   try {
     const raw = await fs.readFile(LEADERBOARD_FILE, 'utf-8');
@@ -50,10 +52,15 @@ async function readLeaderboardFile(): Promise<ServerLeaderboardEntry[]> {
 }
 
 async function writeLeaderboardFile(entries: ServerLeaderboardEntry[]): Promise<void> {
-  await fs.mkdir(DATA_DIR, { recursive: true });
-  const tempPath = `${LEADERBOARD_FILE}.tmp`;
-  await fs.writeFile(tempPath, JSON.stringify(entries, null, 2), 'utf-8');
-  await fs.rename(tempPath, LEADERBOARD_FILE);
+  const runWrite = async () => {
+    await fs.mkdir(DATA_DIR, { recursive: true });
+    const uniqueSuffix = `${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
+    const tempPath = `${LEADERBOARD_FILE}.${uniqueSuffix}.tmp`;
+    await fs.writeFile(tempPath, JSON.stringify(entries, null, 2), 'utf-8');
+    await fs.rename(tempPath, LEADERBOARD_FILE);
+  };
+  writeQueue = writeQueue.then(runWrite, runWrite);
+  return writeQueue;
 }
 
 const DEFAULT_NARRATOR_VOICE_PROFILE = {
@@ -90,9 +97,12 @@ async function startServer() {
     res.json({ ok: true, voiceProfile: cachedVoiceProfile });
   });
 
+  await fs.mkdir(DATA_DIR, { recursive: true });
+
   // Get sorted leaderboard entries
   app.get('/api/leaderboard', async (_req, res) => {
     try {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
       const entries = await readLeaderboardFile();
       res.json({ entries });
     } catch (error) {
@@ -103,6 +113,7 @@ async function startServer() {
 
   // Upsert player score & progress to leaderboard
   app.post('/api/leaderboard', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     try {
       const body = req.body as Partial<ServerLeaderboardEntry>;
       const nama = typeof body.nama === 'string' ? body.nama.trim().slice(0, 60) : '';

@@ -256,8 +256,19 @@ export const LeaderboardMode: React.FC<LeaderboardModeProps> = ({
           </div>
 
           {error && (
-            <div className="m-5 p-4 rounded-xl bg-red-100 border border-red-300 text-sm font-semibold text-red-900">
-              {error}
+            <div className="m-5 p-4 rounded-xl bg-amber-100 border-2 border-amber-400 text-xs sm:text-sm font-semibold text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <span>{error}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.playSfx('click');
+                  onRefresh();
+                }}
+                disabled={loading}
+                className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-60 text-white text-xs font-bold whitespace-nowrap cursor-pointer self-start sm:self-auto"
+              >
+                {loading ? 'Menghubungkan...' : 'Coba Hubungkan Lagi'}
+              </button>
             </div>
           )}
 
