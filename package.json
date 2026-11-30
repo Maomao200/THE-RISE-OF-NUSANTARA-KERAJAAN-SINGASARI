@@ -15,6 +15,7 @@
     "@supabase/supabase-js": "^2.39.0"
   }
 }
+{
     "@google/genai": "^3.6.1",
     "@supabase/supabase-js": "^2.119.2",
     "@tailwindcss/vite": "^4.3.3",
@@ -38,3 +39,4 @@
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
     "@types/express": "^4.17.21"
+ }
