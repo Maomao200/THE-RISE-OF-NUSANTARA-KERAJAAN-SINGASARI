@@ -2,7 +2,10 @@ node_modules/
 build/
 dist/
 coverage/
+.aistudio/
+.vercel/
 .DS_Store
 *.log
+*.tmp
 .env*
 !.env.example

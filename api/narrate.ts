@@ -1,6 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 import { GoogleGenAI } from '@google/genai';
-import { readJsonBody, sendJson } from './_lib/supabaseLeaderboard';
 
 const DEFAULT_NARRATOR_VOICE_PROFILE = {
   voiceName: 'Zephyr' as 'Zephyr' | 'Kore' | 'Puck' | 'Charon' | 'Fenrir',
@@ -9,6 +8,39 @@ const DEFAULT_NARRATOR_VOICE_PROFILE = {
   summary:
     'Suara narator sejarah berbahasa Indonesia yang jelas, hangat, dan mudah diikuti oleh siswa.',
 };
+
+async function readJsonBody<T>(req: IncomingMessage & { body?: unknown }): Promise<T> {
+  if (req.body && typeof req.body === 'object') {
+    return req.body as T;
+  }
+  if (typeof req.body === 'string' && req.body.trim()) {
+    return JSON.parse(req.body) as T;
+  }
+
+  const chunks: Buffer[] = [];
+  let totalBytes = 0;
+  const maxBytes = 1024 * 1024;
+
+  for await (const chunk of req) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    totalBytes += buf.length;
+    if (totalBytes > maxBytes) {
+      throw new Error('Payload terlalu besar.');
+    }
+    chunks.push(buf);
+  }
+
+  const raw = Buffer.concat(chunks).toString('utf-8').trim();
+  if (!raw) return {} as T;
+  return JSON.parse(raw) as T;
+}
+
+function sendJson(res: ServerResponse, statusCode: number, data: unknown): void {
+  res.statusCode = statusCode;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.end(JSON.stringify(data));
+}
 
 export default async function handler(
   req: IncomingMessage & { body?: unknown },
