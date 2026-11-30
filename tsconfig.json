@@ -9,6 +9,16 @@
       "DOM",
       "DOM.Iterable"
     ],
+    /* TAMBAHKAN BARIS DI BAWAH INI */
+    "strict": false,
+    
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx"
+  },
+  "include": ["src"]
+}
     "skipLibCheck": true,
     "moduleResolution": "bundler",
     "isolatedModules": true,
