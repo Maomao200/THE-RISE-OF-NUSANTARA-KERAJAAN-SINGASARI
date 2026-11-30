@@ -21,6 +21,11 @@ import {
   PlayerProgress,
 } from './types/game';
 import { audioEngine } from './utils/audio';
+import {
+  fetchLeaderboardViaViteClient,
+  isViteSupabaseConfigured,
+  upsertLeaderboardViaViteClient,
+} from './utils/supabaseClient';
 
 const STORAGE_KEY = 'rise_of_nusantara_singasari_v1';
 const AUDIO_STORAGE_KEY = 'rise_of_nusantara_audio_v1';
@@ -224,7 +229,8 @@ export default function App() {
     setLeaderboardLoading(true);
     setLeaderboardError(null);
 
-    const maxAttempts = 3;
+    const hasViteFallback = isViteSupabaseConfigured();
+    const maxAttempts = hasViteFallback ? 1 : 3;
     let lastReason = '';
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -265,6 +271,36 @@ export default function App() {
         if (attempt < maxAttempts) {
           await new Promise((resolve) => setTimeout(resolve, attempt * 800));
         }
+      }
+    }
+
+    if (hasViteFallback) {
+      try {
+        const entries = await fetchLeaderboardViaViteClient();
+        setLeaderboardEntries(entries);
+        setLeaderboardError(null);
+        try {
+          localStorage.setItem(LEADERBOARD_CACHE_KEY, JSON.stringify(entries));
+        } catch {
+          // Ignore cache write errors
+        }
+        if (dbToastErrorActiveRef.current) {
+          dbToastErrorActiveRef.current = false;
+          setDbToast({
+            id: Date.now(),
+            variant: 'success',
+            operation: 'fetch',
+            title: 'Koneksi Database Pulih',
+            message: 'Data papan ranking berhasil dimuat dari Supabase (Vite).',
+          });
+        }
+        setLeaderboardLoading(false);
+        return;
+      } catch (viteErr) {
+        lastReason =
+          viteErr instanceof Error
+            ? `Supabase Vite: ${viteErr.message}`
+            : 'Gagal memuat Supabase dari Vite';
       }
     }
 
@@ -335,8 +371,38 @@ export default function App() {
           }
         }
       } catch (err) {
-        const reason =
+        let reason =
           err instanceof Error ? err.message : 'Koneksi ke server database terputus';
+
+        if (isViteSupabaseConfigured()) {
+          try {
+            const entries = await upsertLeaderboardViaViteClient(payload);
+            setLeaderboardEntries(entries);
+            setLeaderboardError(null);
+            try {
+              localStorage.setItem(LEADERBOARD_CACHE_KEY, JSON.stringify(entries));
+            } catch {
+              // Ignore cache write errors
+            }
+            if (dbToastErrorActiveRef.current) {
+              dbToastErrorActiveRef.current = false;
+              setDbToast({
+                id: Date.now(),
+                variant: 'success',
+                operation: 'sync',
+                title: 'Skor Tersimpan ke Database',
+                message: 'Progres dan skor terbarumu berhasil disinkronkan ke Supabase (Vite).',
+              });
+            }
+            return;
+          } catch (viteErr) {
+            reason =
+              viteErr instanceof Error
+                ? `Supabase Vite: ${viteErr.message}`
+                : 'Gagal sinkronisasi Supabase dari Vite';
+          }
+        }
+
         console.error('[syncPlayerToLeaderboard] Gagal sinkronisasi ke database:', reason);
 
         // Offline fallback: update local cached leaderboard gracefully
