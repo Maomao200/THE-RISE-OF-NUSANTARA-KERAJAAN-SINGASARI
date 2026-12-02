@@ -102,7 +102,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             <div className="lg:col-span-6 flex flex-col items-center justify-center text-center">
               <div className="relative w-full max-w-[380px] sm:max-w-[440px] rounded-3xl bg-white border-4 border-[#5c3d24] shadow-2xl p-3 sm:p-4 mb-5 animate-float-slow">
                 <img
-                  src="/assets/aistudio/03-logo-final-the-rise-of-nusantara__1__47219b62.jpg"
+                  src="/assets/logo-the-rise-of-nusantara.jpg"
                   alt="Logo The Rise of Nusantara : Kerajaan Singasari"
                   className="w-full h-auto object-contain rounded-2xl"
                 />
