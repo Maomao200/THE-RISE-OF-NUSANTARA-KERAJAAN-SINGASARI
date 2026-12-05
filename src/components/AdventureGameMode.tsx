@@ -25,6 +25,7 @@ import { LineageMiniGame } from './LineageMiniGame';
 import { ArtifactIllustration } from './svg/ArtifactIllustration';
 import { CharacterAvatar } from './svg/CharacterAvatar';
 import { GameItemIcon } from './svg/GameItemIcon';
+import { LearningReportModal } from './LearningReportModal';
 
 interface AdventureGameModeProps {
   onBackMenu: () => void;
@@ -1270,72 +1271,12 @@ export const AdventureGameMode: React.FC<AdventureGameModeProps> = ({
         </div>
       )}
 
-      {/* LAPORAN HASIL BELAJAR MODAL (Bab 3.3.2 Laporan Hasil Belajar Guru & Siswa) */}
-      {showReport && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-xl rounded-2xl border-4 border-[#5c3d24] bg-[#f7ecda] shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 bg-[#4a2f1a] text-amber-100 flex items-center justify-between">
-              <h2 className="font-display text-xl font-bold">Laporan Hasil Belajar Sejarah</h2>
-              <button
-                type="button"
-                onClick={() => setShowReport(false)}
-                className="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-6 space-y-4">
-              <div className="grid grid-cols-3 gap-3 text-center">
-                <div className="p-3 rounded-xl bg-[#efe1c6] border border-[#cfb68d]">
-                  <p className="text-xs text-[#6b4226] font-semibold">Total Skor</p>
-                  <p className="font-mono-num text-2xl font-bold text-[#2b1d12] mt-1">
-                    {progress.totalPoints}
-                  </p>
-                </div>
-                <div className="p-3 rounded-xl bg-[#efe1c6] border border-[#cfb68d]">
-                  <p className="text-xs text-[#6b4226] font-semibold">Pos Misi</p>
-                  <p className="font-mono-num text-2xl font-bold text-[#2b1d12] mt-1">
-                    {progress.completedStages.length}/8
-                  </p>
-                </div>
-                <div className="p-3 rounded-xl bg-[#efe1c6] border border-[#cfb68d]">
-                  <p className="text-xs text-[#6b4226] font-semibold">Item Pusaka</p>
-                  <p className="font-mono-num text-2xl font-bold text-[#2b1d12] mt-1">
-                    {totalCollectedItems}/15
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-1.5 max-h-56 overflow-y-auto wood-scroll">
-                {ADVENTURE_STAGES.map((st) => {
-                  const s = progress.stageScores[st.id];
-                  return (
-                    <div
-                      key={st.id}
-                      className="flex items-center justify-between px-3.5 py-2 rounded-lg bg-white border border-[#d6be96] text-sm"
-                    >
-                      <span className="font-semibold text-[#2b1d12]">{st.title}</span>
-                      <span className="font-mono-num font-bold text-emerald-800">
-                        {s !== undefined ? `${s} poin` : 'Belum selesai'}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setShowReport(false)}
-                  className="px-5 py-2.5 rounded-xl bg-[#3d2817] text-amber-100 font-semibold text-sm cursor-pointer"
-                >
-                  Tutup Laporan
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* LAPORAN HASIL BELAJAR MODAL (Pemetaan TP1–TP6 & Rincian Pos) */}
+      <LearningReportModal
+        open={showReport}
+        onClose={() => setShowReport(false)}
+        progress={progress}
+      />
     </div>
   );
 };

@@ -9,6 +9,7 @@ interface PlayerRegistrationModalProps {
   allowCancel: boolean;
   onCancel?: () => void;
   onSubmit: (data: { nama: string; noAbsen: string; kelas: string }) => void;
+  onOpenTeacherPortal?: () => void;
 }
 
 const SUGGESTED_CLASSES = ['4A', '4B', '4C', '5A', '5B', '6A'];
@@ -19,6 +20,7 @@ export const PlayerRegistrationModal: React.FC<PlayerRegistrationModalProps> = (
   allowCancel,
   onCancel,
   onSubmit,
+  onOpenTeacherPortal,
 }) => {
   const [nama, setNama] = useState('');
   const [noAbsen, setNoAbsen] = useState('');
@@ -227,6 +229,22 @@ export const PlayerRegistrationModal: React.FC<PlayerRegistrationModalProps> = (
               {allowCancel ? 'Simpan & Gunakan Pemain' : 'Simpan & Mulai Belajar'}
             </button>
           </div>
+
+          {onOpenTeacherPortal && (
+            <div className="pt-2 border-t border-[#d6c29f] flex items-center justify-between gap-2 text-xs">
+              <span className="text-[#6b4226]">Anda seorang guru?</span>
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.playSfx('click');
+                  onOpenTeacherPortal();
+                }}
+                className="font-bold text-[#4a2f1a] hover:text-[#b45309] underline cursor-pointer whitespace-nowrap"
+              >
+                Masuk Portal Guru (PIN)
+              </button>
+            </div>
+          )}
         </form>
       </div>
     </div>

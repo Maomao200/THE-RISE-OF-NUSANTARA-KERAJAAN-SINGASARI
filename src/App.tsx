@@ -9,7 +9,9 @@ import { LeaderboardMode } from './components/LeaderboardMode';
 import { MainMenu } from './components/MainMenu';
 import { PlayerRegistrationModal } from './components/PlayerRegistrationModal';
 import { SettingsModal } from './components/SettingsModal';
+import { TeacherDashboardMode } from './components/TeacherDashboardMode';
 import { HERO_BADGES, evaluateUnlockedBadges, getActiveHeroTitle } from './data/badgesData';
+import { buildTpScorePercentMap, computeQuizScore } from './data/learningObjectives';
 import {
   AppView,
   AudioSettings,
@@ -325,6 +327,8 @@ export default function App() {
     async (profile: PlayerProfile, currentProgress: PlayerProgress) => {
       const unlockedBadges = evaluateUnlockedBadges(currentProgress);
       const heroTitle = getActiveHeroTitle(currentProgress);
+      const quizScore = computeQuizScore(currentProgress);
+      const tpScores = buildTpScorePercentMap(currentProgress);
       const payload = {
         id: profile.id,
         nama: profile.nama,
@@ -336,6 +340,8 @@ export default function App() {
         collectedItemsCount: Object.keys(currentProgress.inventory).length,
         badgesCount: unlockedBadges.length,
         heroTitle,
+        quizScore,
+        tpScores,
       };
 
       try {
@@ -496,7 +502,7 @@ export default function App() {
   };
 
   const handleNavigate = (nextView: AppView) => {
-    if (!playerProfile) return;
+    if (!playerProfile && nextView !== 'TEACHER' && nextView !== 'MENU') return;
     audioEngine.playSfx('click');
     audioEngine.stopNarration();
     audioEngine.stopTenseAmbience();
@@ -675,6 +681,10 @@ export default function App() {
         />
       )}
 
+      {view === 'TEACHER' && (
+        <TeacherDashboardMode onBackMenu={() => handleNavigate('MENU')} />
+      )}
+
       <BadgesModal
         open={badgesOpen}
         onClose={() => setBadgesOpen(false)}
@@ -692,11 +702,12 @@ export default function App() {
       />
 
       <PlayerRegistrationModal
-        open={!playerProfile || switchPlayerOpen}
+        open={(!playerProfile && view !== 'TEACHER') || switchPlayerOpen}
         initialProfile={switchPlayerOpen ? null : playerProfile}
         allowCancel={Boolean(playerProfile)}
         onCancel={() => setSwitchPlayerOpen(false)}
         onSubmit={handleSavePlayerProfile}
+        onOpenTeacherPortal={() => handleNavigate('TEACHER')}
       />
 
       <SettingsModal

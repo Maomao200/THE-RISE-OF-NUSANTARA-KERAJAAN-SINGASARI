@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import crypto from 'crypto';
 import express from 'express';
 import fs from 'fs/promises';
 import path from 'path';
@@ -11,7 +12,11 @@ const __dirname = path.dirname(__filename);
 
 const DATA_DIR = path.resolve(__dirname, 'data');
 const LEADERBOARD_FILE = path.join(DATA_DIR, 'leaderboard.json');
+const TEACHER_RECORDS_FILE = path.join(DATA_DIR, 'teacher_records.json');
+const TEACHER_AUTH_FILE = path.join(DATA_DIR, 'teacher-auth.json');
 const SUPABASE_LEADERBOARD_TABLE = 'leaderboard';
+const TP_KEYS = ['TP1', 'TP2', 'TP3', 'TP4', 'TP5', 'TP6'] as const;
+type TpKey = (typeof TP_KEYS)[number];
 
 interface ServerLeaderboardEntry {
   id: string;
@@ -24,7 +29,24 @@ interface ServerLeaderboardEntry {
   collectedItemsCount: number;
   badgesCount?: number;
   heroTitle?: string;
+  quizScore?: number;
+  tpScores?: Partial<Record<TpKey, number>>;
   updatedAt: string;
+}
+
+interface TeacherTelemetryRecord {
+  id: string;
+  quizScore: number;
+  tpScores: Record<TpKey, number>;
+  updatedAt: string;
+}
+
+interface StoredTeacherAuth {
+  pinSalt: string;
+  pinHash: string;
+  classCodeSalt?: string;
+  classCodeHash?: string;
+  createdAt: string;
 }
 
 interface SupabaseLeaderboardRow {
@@ -158,6 +180,165 @@ async function writeLeaderboardFile(entries: ServerLeaderboardEntry[]): Promise<
   };
   writeQueue = writeQueue.then(runWrite, runWrite);
   return writeQueue;
+}
+
+async function readTeacherTelemetryMap(): Promise<Record<string, TeacherTelemetryRecord>> {
+  try {
+    const raw = await fs.readFile(TEACHER_RECORDS_FILE, 'utf-8');
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, TeacherTelemetryRecord>) : {};
+  } catch {
+    return {};
+  }
+}
+
+async function upsertTeacherTelemetry(record: TeacherTelemetryRecord): Promise<void> {
+  const runWrite = async () => {
+    await fs.mkdir(DATA_DIR, { recursive: true });
+    const current = await readTeacherTelemetryMap();
+    const prev = current[record.id];
+    const mergedTp: Record<TpKey, number> = {
+      TP1: Math.max(prev?.tpScores?.TP1 ?? 0, record.tpScores.TP1 ?? 0),
+      TP2: Math.max(prev?.tpScores?.TP2 ?? 0, record.tpScores.TP2 ?? 0),
+      TP3: Math.max(prev?.tpScores?.TP3 ?? 0, record.tpScores.TP3 ?? 0),
+      TP4: Math.max(prev?.tpScores?.TP4 ?? 0, record.tpScores.TP4 ?? 0),
+      TP5: Math.max(prev?.tpScores?.TP5 ?? 0, record.tpScores.TP5 ?? 0),
+      TP6: Math.max(prev?.tpScores?.TP6 ?? 0, record.tpScores.TP6 ?? 0),
+    };
+    current[record.id] = {
+      id: record.id,
+      quizScore: Math.max(prev?.quizScore ?? 0, record.quizScore),
+      tpScores: mergedTp,
+      updatedAt: record.updatedAt,
+    };
+    const uniqueSuffix = `${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
+    const tempPath = `${TEACHER_RECORDS_FILE}.${uniqueSuffix}.tmp`;
+    await fs.writeFile(tempPath, JSON.stringify(current, null, 2), 'utf-8');
+    await fs.rename(tempPath, TEACHER_RECORDS_FILE);
+  };
+  writeQueue = writeQueue.then(runWrite, runWrite);
+  return writeQueue;
+}
+
+function estimateTeacherFields(entry: ServerLeaderboardEntry, telemetry?: TeacherTelemetryRecord) {
+  if (telemetry) {
+    return {
+      quizScore: telemetry.quizScore,
+      tpScores: telemetry.tpScores,
+      tpEstimated: false,
+    };
+  }
+  const stageRatio = Math.min(1, entry.completedStagesCount / 8);
+  const sceneRatio = Math.min(1, entry.completedScenesCount / 23);
+  const itemRatio = Math.min(1, entry.collectedItemsCount / 15);
+  const stagePct = (threshold: number) =>
+    entry.completedStagesCount >= threshold ? Math.round(75 + stageRatio * 25) : Math.round(sceneRatio * 45);
+  return {
+    quizScore: Math.round(Math.min(450, Math.max(0, entry.totalPoints * 0.45))),
+    tpScores: {
+      TP1: entry.completedStagesCount >= 3 ? 85 : entry.completedStagesCount >= 1 ? 65 : Math.round(sceneRatio * 35),
+      TP2: entry.completedStagesCount >= 2 ? 85 : Math.round(sceneRatio * 40),
+      TP3: stagePct(4),
+      TP4: stagePct(6),
+      TP5: Math.min(100, Math.round(itemRatio * 55 + (entry.completedStagesCount >= 7 ? 45 : 0))),
+      TP6: stagePct(8),
+    },
+    tpEstimated: true,
+  };
+}
+
+const EPHEMERAL_TEACHER_SECRET = crypto.randomBytes(32).toString('hex');
+const loginAttemptLog = new Map<string, { count: number; resetAt: number }>();
+
+function getTeacherSigningSecret(): string {
+  return (process.env.TEACHER_SESSION_SECRET || '').trim() || EPHEMERAL_TEACHER_SECRET;
+}
+
+function hashSecretWithSalt(value: string, saltHex?: string): { salt: string; hash: string } {
+  const salt = saltHex || crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(value, salt, 64).toString('hex');
+  return { salt, hash };
+}
+
+function verifySecretHash(input: string, saltHex: string, expectedHashHex: string): boolean {
+  try {
+    const derived = crypto.scryptSync(input, saltHex, 64);
+    const expected = Buffer.from(expectedHashHex, 'hex');
+    return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
+  } catch {
+    return false;
+  }
+}
+
+function timingSafeCompareStrings(a: string, b: string): boolean {
+  const hashA = crypto.createHash('sha256').update(a).digest();
+  const hashB = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+}
+
+async function readStoredTeacherAuth(): Promise<StoredTeacherAuth | null> {
+  try {
+    const raw = await fs.readFile(TEACHER_AUTH_FILE, 'utf-8');
+    const parsed = JSON.parse(raw) as Partial<StoredTeacherAuth>;
+    if (parsed.pinSalt && parsed.pinHash) {
+      return parsed as StoredTeacherAuth;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeStoredTeacherAuth(auth: StoredTeacherAuth): Promise<void> {
+  await fs.mkdir(DATA_DIR, { recursive: true });
+  const uniqueSuffix = `${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
+  const tempPath = `${TEACHER_AUTH_FILE}.${uniqueSuffix}.tmp`;
+  await fs.writeFile(tempPath, JSON.stringify(auth, null, 2), { encoding: 'utf-8', mode: 0o600 });
+  await fs.rename(tempPath, TEACHER_AUTH_FILE);
+}
+
+function issueTeacherToken(via: 'pin' | 'class_code'): { token: string; expiresAt: number } {
+  const expiresAt = Date.now() + 8 * 60 * 60 * 1000; // 8 jam
+  const payload = Buffer.from(JSON.stringify({ role: 'teacher', via, exp: expiresAt })).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getTeacherSigningSecret())
+    .update(payload)
+    .digest('base64url');
+  return { token: `${payload}.${sig}`, expiresAt };
+}
+
+function verifyTeacherToken(authHeader: string | undefined): { valid: boolean; via?: string } {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return { valid: false };
+  const rawToken = authHeader.slice(7).trim();
+  const parts = rawToken.split('.');
+  if (parts.length !== 2) return { valid: false };
+  const [payloadB64, sigB64] = parts;
+  if (!payloadB64 || !sigB64) return { valid: false };
+
+  const expectedSig = crypto
+    .createHmac('sha256', getTeacherSigningSecret())
+    .update(payloadB64)
+    .digest('base64url');
+
+  const sigBuf = Buffer.from(sigB64);
+  const expectedBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+    return { valid: false };
+  }
+
+  try {
+    const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf-8')) as {
+      role?: string;
+      via?: string;
+      exp?: number;
+    };
+    if (payload.role !== 'teacher' || typeof payload.exp !== 'number' || payload.exp <= Date.now()) {
+      return { valid: false };
+    }
+    return { valid: true, via: payload.via };
+  } catch {
+    return { valid: false };
+  }
 }
 
 async function fetchLeaderboardFromSupabase(
@@ -340,6 +521,26 @@ async function startServer() {
           : undefined;
       const nowIso = new Date().toISOString();
 
+      // Simpan rincian skor kuis & TP1-TP6 di penyimpanan sidecar guru tanpa mengubah skema Supabase
+      const hasQuizOrTp = typeof body.quizScore === 'number' || (body.tpScores && typeof body.tpScores === 'object');
+      if (hasQuizOrTp) {
+        const rawTp = (body.tpScores || {}) as Partial<Record<TpKey, unknown>>;
+        const sanitizedTp: Record<TpKey, number> = {
+          TP1: clampInt(rawTp.TP1, 100),
+          TP2: clampInt(rawTp.TP2, 100),
+          TP3: clampInt(rawTp.TP3, 100),
+          TP4: clampInt(rawTp.TP4, 100),
+          TP5: clampInt(rawTp.TP5, 100),
+          TP6: clampInt(rawTp.TP6, 100),
+        };
+        await upsertTeacherTelemetry({
+          id,
+          quizScore: clampInt(body.quizScore, 10000),
+          tpScores: sanitizedTp,
+          updatedAt: nowIso,
+        });
+      }
+
       const db = getSupabaseClient();
       if (db) {
         const { data: existingData, error: lookupError } = await db
@@ -434,6 +635,311 @@ async function startServer() {
       console.error('Leaderboard write error:', error);
       res.status(500).json({ error: 'Gagal menyimpan skor ke papan ranking.' });
     }
+  });
+
+  // --- PORTAL GURU (Dilindungi PIN Guru / Kode Kelas) ---
+  app.get('/api/teacher/status', async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const envPin = (process.env.TEACHER_PIN || '').trim();
+    const envClassCode = (process.env.TEACHER_CLASS_CODE || '').trim();
+    const stored = await readStoredTeacherAuth();
+    const configured = Boolean(envPin || envClassCode || stored?.pinHash);
+    res.json({
+      configured,
+      envManaged: Boolean(envPin || envClassCode),
+      hasClassCode: Boolean(envClassCode || stored?.classCodeHash),
+      requiresEnvOnVercel: false,
+    });
+  });
+
+  app.post('/api/teacher/setup', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const envPin = (process.env.TEACHER_PIN || '').trim();
+    const envClassCode = (process.env.TEACHER_CLASS_CODE || '').trim();
+    const existing = await readStoredTeacherAuth();
+    if (envPin || envClassCode || existing?.pinHash) {
+      res.status(409).json({
+        error: 'PIN Guru sudah dikonfigurasi. Silakan masuk menggunakan PIN Guru atau Kode Kelas.',
+      });
+      return;
+    }
+
+    const body = req.body as { pin?: string; classCode?: string };
+    const pin = typeof body.pin === 'string' ? body.pin.trim() : '';
+    const classCode = typeof body.classCode === 'string' ? body.classCode.trim() : '';
+
+    if (pin.length < 4 || pin.length > 32) {
+      res.status(400).json({ error: 'PIN Guru harus terdiri dari 4 hingga 32 karakter.' });
+      return;
+    }
+    if (classCode && (classCode.length < 4 || classCode.length > 32)) {
+      res.status(400).json({ error: 'Kode Kelas opsional harus terdiri dari 4 hingga 32 karakter.' });
+      return;
+    }
+
+    const pinHashed = hashSecretWithSalt(pin);
+    const classHashed = classCode ? hashSecretWithSalt(classCode.toUpperCase()) : undefined;
+
+    await writeStoredTeacherAuth({
+      pinSalt: pinHashed.salt,
+      pinHash: pinHashed.hash,
+      classCodeSalt: classHashed?.salt,
+      classCodeHash: classHashed?.hash,
+      createdAt: new Date().toISOString(),
+    });
+
+    const { token, expiresAt } = issueTeacherToken('pin');
+    res.json({ ok: true, token, expiresAt, via: 'pin' });
+  });
+
+  app.post('/api/teacher/login', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const clientIp = req.ip || 'local';
+    const now = Date.now();
+    const attempt = loginAttemptLog.get(clientIp);
+    if (attempt && attempt.resetAt > now && attempt.count >= 10) {
+      res.status(429).json({
+        error: 'Terlalu banyak percobaan login gagal. Coba kembali dalam beberapa menit.',
+      });
+      return;
+    }
+
+    const body = req.body as { credential?: string; pin?: string };
+    const input = typeof body.credential === 'string'
+      ? body.credential.trim()
+      : typeof body.pin === 'string'
+        ? body.pin.trim()
+        : '';
+
+    if (!input) {
+      res.status(400).json({ error: 'Masukkan PIN Guru atau Kode Kelas.' });
+      return;
+    }
+
+    const envPin = (process.env.TEACHER_PIN || '').trim();
+    const envClassCode = (process.env.TEACHER_CLASS_CODE || '').trim();
+    const stored = await readStoredTeacherAuth();
+
+    if (!envPin && !envClassCode && !stored?.pinHash) {
+      res.status(400).json({
+        error: 'PIN Guru belum dibuat. Silakan atur PIN Guru terlebih dahulu.',
+      });
+      return;
+    }
+
+    let matchedVia: 'pin' | 'class_code' | null = null;
+    if (envPin && timingSafeCompareStrings(input, envPin)) {
+      matchedVia = 'pin';
+    } else if (envClassCode && timingSafeCompareStrings(input.toUpperCase(), envClassCode.toUpperCase())) {
+      matchedVia = 'class_code';
+    } else if (stored) {
+      if (verifySecretHash(input, stored.pinSalt, stored.pinHash)) {
+        matchedVia = 'pin';
+      } else if (
+        stored.classCodeSalt &&
+        stored.classCodeHash &&
+        verifySecretHash(input.toUpperCase(), stored.classCodeSalt, stored.classCodeHash)
+      ) {
+        matchedVia = 'class_code';
+      }
+    }
+
+    if (!matchedVia) {
+      const currentAttempt = attempt && attempt.resetAt > now ? attempt : { count: 0, resetAt: now + 5 * 60 * 1000 };
+      currentAttempt.count += 1;
+      loginAttemptLog.set(clientIp, currentAttempt);
+      res.status(401).json({ error: 'PIN Guru atau Kode Kelas tidak sesuai.' });
+      return;
+    }
+
+    loginAttemptLog.delete(clientIp);
+    const { token, expiresAt } = issueTeacherToken(matchedVia);
+    res.json({ ok: true, token, expiresAt, via: matchedVia });
+  });
+
+  app.get('/api/teacher/students', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const authCheck = verifyTeacherToken(req.headers.authorization);
+    if (!authCheck.valid) {
+      res.status(401).json({ error: 'Akses ditolak. Silakan masuk dengan PIN Guru atau Kode Kelas.' });
+      return;
+    }
+
+    try {
+      const db = getSupabaseClient();
+      const baseEntries = db
+        ? await fetchLeaderboardFromSupabase(db)
+        : await readLeaderboardFile();
+      const telemetryMap = await readTeacherTelemetryMap();
+
+      const students = baseEntries.map((entry) => {
+        const extra = estimateTeacherFields(entry, telemetryMap[entry.id]);
+        return {
+          ...entry,
+          quizScore: extra.quizScore,
+          tpScores: extra.tpScores,
+          tpEstimated: extra.tpEstimated,
+        };
+      });
+
+      res.json({
+        students,
+        storage: db ? 'supabase' : 'local-file',
+        via: authCheck.via,
+      });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Unknown error';
+      console.error('Teacher students read error:', msg);
+      res.status(500).json({ error: `Gagal memuat rekap siswa (${msg}).` });
+    }
+  });
+
+  // Unified /api/teacher endpoint for parity with Vercel serverless /api/teacher.ts
+  app.get('/api/teacher', async (req, res) => {
+    const action = typeof req.query.action === 'string' ? req.query.action.trim() : '';
+    if (action === 'status') {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      const envPin = (process.env.TEACHER_PIN || '').trim();
+      const envClassCode = (process.env.TEACHER_CLASS_CODE || '').trim();
+      const stored = await readStoredTeacherAuth();
+      const configured = Boolean(envPin || envClassCode || stored?.pinHash);
+      res.json({
+        configured,
+        envManaged: Boolean(envPin || envClassCode),
+        hasClassCode: Boolean(envClassCode || stored?.classCodeHash),
+        requiresEnvOnVercel: false,
+      });
+      return;
+    }
+
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const authCheck = verifyTeacherToken(req.headers.authorization);
+    if (!authCheck.valid) {
+      res.status(401).json({ error: 'Akses ditolak. Silakan masuk dengan PIN Guru atau Kode Kelas.' });
+      return;
+    }
+
+    try {
+      const db = getSupabaseClient();
+      const baseEntries = db ? await fetchLeaderboardFromSupabase(db) : await readLeaderboardFile();
+      const telemetryMap = await readTeacherTelemetryMap();
+      const students = baseEntries.map((entry) => {
+        const extra = estimateTeacherFields(entry, telemetryMap[entry.id]);
+        return {
+          ...entry,
+          quizScore: extra.quizScore,
+          tpScores: extra.tpScores,
+          tpEstimated: extra.tpEstimated,
+        };
+      });
+      res.json({ students, storage: db ? 'supabase' : 'local-file', via: authCheck.via });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Unknown error';
+      res.status(500).json({ error: `Gagal memuat rekap siswa (${msg}).` });
+    }
+  });
+
+  app.post('/api/teacher', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const body = req.body as { action?: string; pin?: string; classCode?: string; credential?: string };
+    const action = body.action || 'login';
+
+    if (action === 'setup') {
+      const envPin = (process.env.TEACHER_PIN || '').trim();
+      const envClassCode = (process.env.TEACHER_CLASS_CODE || '').trim();
+      const existing = await readStoredTeacherAuth();
+      if (envPin || envClassCode || existing?.pinHash) {
+        res.status(409).json({
+          error: 'PIN Guru sudah dikonfigurasi. Silakan masuk menggunakan PIN Guru atau Kode Kelas.',
+        });
+        return;
+      }
+
+      const pin = typeof body.pin === 'string' ? body.pin.trim() : '';
+      const classCode = typeof body.classCode === 'string' ? body.classCode.trim() : '';
+      if (pin.length < 4 || pin.length > 32) {
+        res.status(400).json({ error: 'PIN Guru harus terdiri dari 4 hingga 32 karakter.' });
+        return;
+      }
+      if (classCode && (classCode.length < 4 || classCode.length > 32)) {
+        res.status(400).json({ error: 'Kode Kelas opsional harus terdiri dari 4 hingga 32 karakter.' });
+        return;
+      }
+
+      const pinHashed = hashSecretWithSalt(pin);
+      const classHashed = classCode ? hashSecretWithSalt(classCode.toUpperCase()) : undefined;
+      await writeStoredTeacherAuth({
+        pinSalt: pinHashed.salt,
+        pinHash: pinHashed.hash,
+        classCodeSalt: classHashed?.salt,
+        classCodeHash: classHashed?.hash,
+        createdAt: new Date().toISOString(),
+      });
+      const { token, expiresAt } = issueTeacherToken('pin');
+      res.json({ ok: true, token, expiresAt, via: 'pin' });
+      return;
+    }
+
+    const clientIp = req.ip || 'local';
+    const now = Date.now();
+    const attempt = loginAttemptLog.get(clientIp);
+    if (attempt && attempt.resetAt > now && attempt.count >= 10) {
+      res.status(429).json({
+        error: 'Terlalu banyak percobaan login gagal. Coba kembali dalam beberapa menit.',
+      });
+      return;
+    }
+
+    const input = typeof body.credential === 'string'
+      ? body.credential.trim()
+      : typeof body.pin === 'string'
+        ? body.pin.trim()
+        : '';
+
+    if (!input) {
+      res.status(400).json({ error: 'Masukkan PIN Guru atau Kode Kelas.' });
+      return;
+    }
+
+    const envPin = (process.env.TEACHER_PIN || '').trim();
+    const envClassCode = (process.env.TEACHER_CLASS_CODE || '').trim();
+    const stored = await readStoredTeacherAuth();
+
+    if (!envPin && !envClassCode && !stored?.pinHash) {
+      res.status(400).json({
+        error: 'PIN Guru belum dibuat. Silakan atur PIN Guru terlebih dahulu.',
+      });
+      return;
+    }
+
+    let matchedVia: 'pin' | 'class_code' | null = null;
+    if (envPin && timingSafeCompareStrings(input, envPin)) {
+      matchedVia = 'pin';
+    } else if (envClassCode && timingSafeCompareStrings(input.toUpperCase(), envClassCode.toUpperCase())) {
+      matchedVia = 'class_code';
+    } else if (stored) {
+      if (verifySecretHash(input, stored.pinSalt, stored.pinHash)) {
+        matchedVia = 'pin';
+      } else if (
+        stored.classCodeSalt &&
+        stored.classCodeHash &&
+        verifySecretHash(input.toUpperCase(), stored.classCodeSalt, stored.classCodeHash)
+      ) {
+        matchedVia = 'class_code';
+      }
+    }
+
+    if (!matchedVia) {
+      const currentAttempt = attempt && attempt.resetAt > now ? attempt : { count: 0, resetAt: now + 5 * 60 * 1000 };
+      currentAttempt.count += 1;
+      loginAttemptLog.set(clientIp, currentAttempt);
+      res.status(401).json({ error: 'PIN Guru atau Kode Kelas tidak sesuai.' });
+      return;
+    }
+
+    loginAttemptLog.delete(clientIp);
+    const { token, expiresAt } = issueTeacherToken(matchedVia);
+    res.json({ ok: true, token, expiresAt, via: matchedVia });
   });
 
   // Synthesize Indonesian narration with standard storyteller voice
