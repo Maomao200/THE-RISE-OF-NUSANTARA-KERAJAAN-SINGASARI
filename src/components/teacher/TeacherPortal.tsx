@@ -55,7 +55,7 @@ export const TeacherPortal: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/teacher/rekap', {
+      const res = await fetch('/api/guru/rekap', {
         headers: { Authorization: `Bearer ${activeToken}` },
         cache: 'no-store',
       });
@@ -79,7 +79,7 @@ export const TeacherPortal: React.FC = () => {
   };
 
   const handleLogin = async (pin: string) => {
-    const res = await fetch('/api/teacher/login', {
+    const res = await fetch('/api/guru/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       cache: 'no-store',

@@ -547,6 +547,16 @@ export const CHARACTER_NARRATION_AUDIO: Record<CharacterId, string> = {
 };
 
 /**
+ * Rekaman suara narator asli per Aspek Kehidupan Masyarakat (4 Aspek)
+ */
+export const LIFE_ASPECT_NARRATION_AUDIO: Record<LifeAspectEntry['id'], string> = {
+  ekonomi: '/assets/narration/aspects/ekonomi.m4a',
+  sosial: '/assets/narration/aspects/sosial.m4a',
+  budaya_agama: '/assets/narration/aspects/budaya_agama.m4a',
+  politik: '/assets/narration/aspects/politik.m4a',
+};
+
+/**
  * Ensiklopedia Raja & Tokoh (Gambar 3.2.1 & 3.4.3 + Konsep Karakter 3.5.1)
  */
 export const CHARACTERS_DATA: CharacterEntry[] = [
@@ -844,6 +854,42 @@ export const LIFE_ASPECTS_DATA: LifeAspectEntry[] = [
       'Sistem perdagangan siklus 5 hari pasaran',
       'Pelabuhan dagang & hubungan ekonomi dengan Campa dan Melayu',
     ],
+    infographicCards: [
+      {
+        label: 'Lumbung Sungai Brantas',
+        highlight: 'Padi, Kapas & Rempah',
+        summary: 'Lembah Sungai Brantas yang subur menjadikan sawah dan hasil bumi tulang punggung ekonomi rakyat.',
+        icon: 'wheat',
+      },
+      {
+        label: 'Pasar Siklus Pancawara',
+        highlight: '5 Hari Pasaran Jawa',
+        summary: 'Perdagangan antarwilayah berjalan tertib mengikuti kalender Legi, Pahing, Pon, Wage, dan Kliwon.',
+        icon: 'coins',
+      },
+      {
+        label: 'Jalur Maritim Nusantara',
+        highlight: 'Campa & Melayu',
+        summary: 'Pelabuhan sungai dan pesisir menghubungkan Singasari dalam perdagangan antarpulau hingga mancanegara.',
+        icon: 'ship',
+      },
+    ],
+    promptQuestions: [
+      {
+        id: 'pemantik_ekonomi_1',
+        question: 'Mengapa letak Kerajaan Singasari di dekat lembah Sungai Brantas membuat pertanian cepat maju?',
+        starterHint: 'Ingat manfaat air sungai untuk irigasi sawah dan jalur perahu dagang.',
+        discussionGuide:
+          'Air Sungai Brantas mengairi sawah sepanjang tahun sehingga panen padi melimpah, sekaligus menjadi jalur transportasi hasil bumi menuju pelabuhan.',
+      },
+      {
+        id: 'pemantik_ekonomi_2',
+        question: 'Apa keuntungan sistem 5 hari pasaran (Legi, Pahing, Pon, Wage, Kliwon) bagi pedagang dan pembeli?',
+        starterHint: 'Bayangkan jadwal pasar berpindah tempat setiap hari di desa berbeda.',
+        discussionGuide:
+          'Pedagang dan petani bisa bergiliran berjualan di pasar tiap wilayah tanpa saling berebut hari ramai, sehingga perputaran barang lebih merata.',
+      },
+    ],
   },
   {
     id: 'sosial',
@@ -857,6 +903,42 @@ export const LIFE_ASPECTS_DATA: LifeAspectEntry[] = [
       'Golongan Bangsawan, Rohaniawan (Brahmana), dan Rakyat Biasa',
       'Kaum Brahmana sebagai penasihat raja & tokoh pendidikan',
       'Gotong royong masyarakat pertanian dan perajin candi',
+    ],
+    infographicCards: [
+      {
+        label: 'Tiga Lapisan Sosial',
+        highlight: 'Bangsawan · Brahmana · Rakyat',
+        summary: 'Pembagian peran kerja antara pengelola negara, pembina rohani-ilmu, dan penggerak ekonomi rakyat.',
+        icon: 'users',
+      },
+      {
+        label: 'Peran Kaum Brahmana',
+        highlight: 'Penasihat & Pendidik',
+        summary: 'Brahmana memimpin upacara kenegaraan, menjaga hukum adat, serta membimbing pendidikan masyarakat.',
+        icon: 'crown',
+      },
+      {
+        label: 'Harmoni Desa & Candi',
+        highlight: 'Gotong Royong Rakyat',
+        summary: 'Walau istana kerap bergejolak, rakyat desa tetap rukun bertani, berdagang, dan bergotong royong.',
+        icon: 'handshake',
+      },
+    ],
+    promptQuestions: [
+      {
+        id: 'pemantik_sosial_1',
+        question: 'Mengapa kehidupan rakyat biasa di desa tetap berjalan harmonis meski para bangsawan keraton sering mengalami konflik takhta?',
+        starterHint: 'Perhatikan peran gotong royong desa dan aktivitas pertanian sehari-hari.',
+        discussionGuide:
+          'Rakyat desa memiliki ikatan gotong royong yang kuat dalam mengolah sawah, irigasi, dan berdagang di pasar sehingga aktivitas sosial tidak terhenti oleh konflik istana.',
+      },
+      {
+        id: 'pemantik_sosial_2',
+        question: 'Bagaimana peran kaum Brahmana dan Dharmadhyaksa dalam menjaga ketertiban masyarakat Singasari?',
+        starterHint: 'Hubungkan tugas mereka di bidang nasihat raja, pendidikan, dan keagamaan.',
+        discussionGuide:
+          'Mereka memberi nasihat moral kepada raja, mendidik generasi muda, serta menjadi jembatan kerukunan antarumat di dalam masyarakat.',
+      },
     ],
   },
   {
@@ -872,6 +954,42 @@ export const LIFE_ASPECTS_DATA: LifeAspectEntry[] = [
       'Pembangunan Candi Singasari, Candi Kidal, dan Candi Jago',
       'Karya seni arca andesit kelas dunia seperti Pradnyaparamitha',
     ],
+    infographicCards: [
+      {
+        label: 'Harmoni Keyakinan',
+        highlight: 'Sinkretisme Siwa–Buddha',
+        summary: 'Hindu Siwa dan Buddha berjalan beriringan untuk meredam perpecahan serta memperkuat persatuan kerajaan.',
+        icon: 'sparkles',
+      },
+      {
+        label: 'Mahakarya Arsitektur',
+        highlight: 'Singasari · Kidal · Jago',
+        summary: 'Candi batu andesit dengan relief moral seperti Garudeya menjadi saksi kecakapan seniman Singasari.',
+        icon: 'landmark',
+      },
+      {
+        label: 'Seni Pahat Halus',
+        highlight: 'Arca Pradnyaparamitha',
+        summary: 'Pahatan arca klasik dan naskah prasasti menunjukkan tingginya apresiasi ilmu pengetahuan serta seni.',
+        icon: 'shield',
+      },
+    ],
+    promptQuestions: [
+      {
+        id: 'pemantik_budaya_1',
+        question: 'Apa pesan toleransi yang dapat kita teladani dari berkembangnya ajaran Siwa–Buddha di Kerajaan Singasari?',
+        starterHint: 'Pikirkan bagaimana perbedaan agama disatukan demi kepentingan bersama.',
+        discussionGuide:
+          'Perbedaan keyakinan tidak dijadikan alasan perpecahan, melainkan dirangkul melalui sikap saling menghormati dan dialog untuk menjaga kerukunan bangsa.',
+      },
+      {
+        id: 'pemantik_budaya_2',
+        question: 'Mengapa relief Garudeya pada Candi Kidal tetap relevan sebagai pembelajaran karakter bagi pelajar masa kini?',
+        starterHint: 'Ingat nilai bakti Anusapati dan pengabdian tulus dalam kisah Garudeya.',
+        discussionGuide:
+          'Relief Garudeya mengajarkan bakti kepada orang tua, keberanian membebaskan dari penindasan, dan ketekunan berbuat kebajikan.',
+      },
+    ],
   },
   {
     id: 'politik',
@@ -885,6 +1003,42 @@ export const LIFE_ASPECTS_DATA: LifeAspectEntry[] = [
       'Ekspedisi Pamalayu (1275 M) & aliansi perkawinan dengan Campa',
       'Penolakan tegas terhadap utusan Kubilai Khan (Meng Ki, 1289)',
       'Menjadi fondasi lahirnya Kerajaan Majapahit melalui Raden Wijaya',
+    ],
+    infographicCards: [
+      {
+        label: 'Wawasan Dwipantara',
+        highlight: 'Ekspedisi Pamalayu 1275 M',
+        summary: 'Kertanegara merangkul Sumatera, Kalimantan Barat, Bali, Sunda, dan Maluku dalam Cakrawala Mandala.',
+        icon: 'compass',
+      },
+      {
+        label: 'Diplomasi Kedaulatan',
+        highlight: 'Menolak Mongol (1289 M)',
+        summary: 'Singasari membangun aliansi dengan Campa dan menolak tunduk pada tuntutan upeti Kaisar Kubilai Khan.',
+        icon: 'shield',
+      },
+      {
+        label: 'Estafet Nusantara',
+        highlight: 'Cikal Bakal Majapahit',
+        summary: 'Meski tumbang pada 1292 M oleh Jayakatwang, visi persatuan Kertanegara diteruskan Raden Wijaya.',
+        icon: 'crown',
+      },
+    ],
+    promptQuestions: [
+      {
+        id: 'pemantik_politik_1',
+        question: 'Mengapa Raja Kertanegara memilih mengirimkan Ekspedisi Pamalayu ke Sumatera sebelum berhadapan dengan pasukan Mongol?',
+        starterHint: 'Bayangkan strategi membentuk persekutuan antarkerajaan Nusantara.',
+        discussionGuide:
+          'Kertanegara ingin menyatukan kekuatan kerajaan-kerajaan di kepulauan Melayu dan Nusantara agar tidak mudah ditaklukkan satu per satu oleh Mongol.',
+      },
+      {
+        id: 'pemantik_politik_2',
+        question: 'Pelajaran kepemimpinan apa yang bisa diambil dari jatuhnya Singasari saat sebagian besar pasukannya dikirim ke luar Jawa?',
+        starterHint: 'Bandingkan ambisi luar negeri dengan pertahanan ibu kota di dalam negeri.',
+        discussionGuide:
+          'Strategi perluasan pengaruh ke luar harus selalu diimbangi kewaspadaan dan pertahanan yang kuat di pusat pemerintahan sendiri.',
+      },
     ],
   },
 ];

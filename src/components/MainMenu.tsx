@@ -1,5 +1,5 @@
 import React from 'react';
-import { Award, BookOpen, Compass, Crown, Gamepad2, HelpCircle, Settings, Trophy, UserCheck, Volume2 } from 'lucide-react';
+import { Award, BookOpen, Compass, Crown, Gamepad2, HelpCircle, Settings, ShieldCheck, Trophy, UserCheck, Volume2 } from 'lucide-react';
 import { AppView, PlayerProfile, PlayerProgress } from '../types/game';
 import { GameItemIcon } from './svg/GameItemIcon';
 import { GAME_ITEMS } from '../data/singasariData';
@@ -67,6 +67,13 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             className="hover:text-[#b45309] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             Papan Ranking
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('TEACHER')}
+            className="hover:text-[#b45309] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Portal Guru
           </button>
           <button
             type="button"
@@ -236,21 +243,31 @@ export const MainMenu: React.FC<MainMenuProps> = ({
                   <button
                     type="button"
                     onClick={onToggleBgm}
-                    className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                       bgmEnabled ? 'bg-amber-600 text-white' : 'bg-[#e6d3b1] text-[#432c19] hover:bg-[#dac399]'
                     }`}
                   >
                     <Volume2 className="w-4 h-4" />
                     <span>{bgmEnabled ? 'Musik Aktif' : 'Putar Musik'}</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={onOpenGuide}
-                    className="px-3.5 py-2 rounded-lg bg-[#e6d3b1] text-[#432c19] hover:bg-[#dac399] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <HelpCircle className="w-4 h-4" />
-                    <span>Panduan Guru & Siswa</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('TEACHER')}
+                      className="px-3 py-2 rounded-lg bg-[#3d2817] text-amber-100 hover:bg-[#5c3d24] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <ShieldCheck className="w-4 h-4 text-amber-300" />
+                      <span>Portal Guru</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onOpenGuide}
+                      className="px-3 py-2 rounded-lg bg-[#e6d3b1] text-[#432c19] hover:bg-[#dac399] text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <HelpCircle className="w-4 h-4" />
+                      <span>Panduan</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Featured Items Strip preview */}

@@ -1,4 +1,6 @@
-export type AppView = 'MENU' | 'STORY' | 'ENCYCLOPEDIA' | 'GAME' | 'LEADERBOARD';
+export type AppView = 'MENU' | 'STORY' | 'ENCYCLOPEDIA' | 'GAME' | 'LEADERBOARD' | 'TEACHER';
+
+export type LearningObjectiveId = 'TP1' | 'TP2' | 'TP3' | 'TP4' | 'TP5' | 'TP6';
 
 export interface PlayerProfile {
   id: string;
@@ -19,6 +21,8 @@ export interface LeaderboardEntry {
   collectedItemsCount: number;
   badgesCount?: number;
   heroTitle?: string;
+  quizScore?: number;
+  tpScores?: Partial<Record<LearningObjectiveId, number>>;
   updatedAt: string;
 }
 
@@ -117,12 +121,49 @@ export interface ArtifactEntry {
     | 'keris_gandring';
 }
 
+export interface LifeAspectInfographicCard {
+  label: string;
+  highlight: string;
+  summary: string;
+  icon: 'wheat' | 'coins' | 'ship' | 'users' | 'crown' | 'handshake' | 'sparkles' | 'landmark' | 'compass' | 'shield';
+}
+
+export interface LifeAspectPromptQuestion {
+  id: string;
+  question: string;
+  starterHint: string;
+  discussionGuide: string;
+}
+
 export interface LifeAspectEntry {
   id: 'ekonomi' | 'sosial' | 'budaya_agama' | 'politik';
   name: string;
   headline: string;
   paragraphs: string[];
   keyHighlights: string[];
+  infographicCards?: LifeAspectInfographicCard[];
+  promptQuestions?: LifeAspectPromptQuestion[];
+}
+
+export interface GlossaryEntry {
+  id: string;
+  term: string;
+  category: 'Jabatan Kerajaan' | 'Politik Nusantara' | 'Keagamaan';
+  shortMeaning: string;
+  historicalContext: string;
+  exampleSentence: string;
+  quickCheck: {
+    question: string;
+    options: string[];
+    correctIndex: number;
+    explanation: string;
+  };
+}
+
+export interface TeacherStudentRecord extends LeaderboardEntry {
+  quizScore: number;
+  tpScores: Record<LearningObjectiveId, number>;
+  tpEstimated?: boolean;
 }
 
 export interface QuizQuestion {
