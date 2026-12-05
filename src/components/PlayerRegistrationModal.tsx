@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { GraduationCap, Hash, User, X } from 'lucide-react';
 import { PlayerProfile } from '../types/game';
+import { GAME_CLASSES } from '../data/classes';
 import { audioEngine } from '../utils/audio';
 
 interface PlayerRegistrationModalProps {
@@ -11,8 +12,6 @@ interface PlayerRegistrationModalProps {
   onSubmit: (data: { nama: string; noAbsen: string; kelas: string }) => void;
   onOpenTeacherPortal?: () => void;
 }
-
-const SUGGESTED_CLASSES = ['4A', '4B', '4C', '5A', '5B', '6A'];
 
 export const PlayerRegistrationModal: React.FC<PlayerRegistrationModalProps> = ({
   open,
@@ -177,7 +176,7 @@ export const PlayerRegistrationModal: React.FC<PlayerRegistrationModalProps> = (
           {/* Quick class pills */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-semibold text-[#6b4226] mr-1">Pilih cepat kelas:</span>
-            {SUGGESTED_CLASSES.map((cls) => (
+            {GAME_CLASSES.map((cls) => (
               <button
                 key={cls}
                 type="button"
