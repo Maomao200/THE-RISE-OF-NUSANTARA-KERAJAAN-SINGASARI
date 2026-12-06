@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
+  ClipboardCheck,
   CloudLightning,
   Grid,
   Home,
@@ -13,9 +14,18 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { computeNGain, formatAssessmentTimestamp } from '../data/prePostQuestions';
 import { CHARACTERS_DATA, GAME_ITEMS, SCENE_NARRATION_AUDIO, STORY_SCENES } from '../data/singasariData';
-import { CharacterEntry, ItemId, PlayerProgress } from '../types/game';
+import {
+  AssessmentAttempt,
+  AssessmentKind,
+  CharacterEntry,
+  ItemId,
+  PlayerProfile,
+  PlayerProgress,
+} from '../types/game';
 import { audioEngine, NarrationState } from '../utils/audio';
+import { PrePostTestModal } from './PrePostTestModal';
 import { CharacterAvatar } from './svg/CharacterAvatar';
 import { GameItemIcon } from './svg/GameItemIcon';
 import { SceneStage } from './svg/SceneStage';
@@ -27,6 +37,10 @@ interface HistoryStoryModeProps {
   onMarkSceneComplete: (sceneId: number) => void;
   onDiscoverHotspot: (sceneId: number, rewardItemId?: ItemId) => void;
   narrationEnabled: boolean;
+  playerProfile: PlayerProfile | null;
+  assessmentAttempts: AssessmentAttempt[];
+  activeSessionCode?: string;
+  onSaveAssessmentAttempt: (attempt: AssessmentAttempt) => void;
 }
 
 const TENSE_SCENE_IDS = new Set([4, 8, 10, 12, 13, 14, 15, 16, 17, 18, 19, 22]);
@@ -39,8 +53,29 @@ export const HistoryStoryMode: React.FC<HistoryStoryModeProps> = ({
   onMarkSceneComplete,
   onDiscoverHotspot,
   narrationEnabled,
+  playerProfile,
+  assessmentAttempts,
+  activeSessionCode,
+  onSaveAssessmentAttempt,
 }) => {
+  const hasPretestAttempt = useMemo(
+    () => assessmentAttempts.some((a) => a.kind === 'pretest'),
+    [assessmentAttempts]
+  );
+  const latestPretest = useMemo(
+    () => assessmentAttempts.find((a) => a.kind === 'pretest') || null,
+    [assessmentAttempts]
+  );
+  const latestPosttest = useMemo(
+    () => assessmentAttempts.find((a) => a.kind === 'posttest') || null,
+    [assessmentAttempts]
+  );
+
   const [currentIndex, setCurrentIndex] = useState(0); // 0..22 = Adegan 1..23, 23 = Penutup & Kolase
+  const [scene1Unlocked, setScene1Unlocked] = useState<boolean>(hasPretestAttempt);
+  const [assessmentModalKind, setAssessmentModalKind] = useState<AssessmentKind | null>(
+    hasPretestAttempt ? null : 'pretest'
+  );
   const [showSceneGrid, setShowSceneGrid] = useState(false);
   const [hotspotModalOpen, setHotspotModalOpen] = useState(false);
   const [selectedQuoteChar, setSelectedQuoteChar] = useState<CharacterEntry | null>(null);
@@ -62,6 +97,13 @@ export const HistoryStoryMode: React.FC<HistoryStoryModeProps> = ({
   }, []);
 
   useEffect(() => {
+    // Tahan pembukaan & narasi Adegan 1 atau penutup saat gerbang Pretest/Posttest aktif
+    if (!scene1Unlocked || assessmentModalKind !== null) {
+      audioEngine.stopNarration();
+      audioEngine.stopTenseAmbience();
+      return;
+    }
+
     if (activeScene) {
       onMarkSceneComplete(activeScene.id);
       if (TENSE_SCENE_IDS.has(activeScene.id)) {
@@ -89,11 +131,19 @@ export const HistoryStoryMode: React.FC<HistoryStoryModeProps> = ({
       audioEngine.stopNarration();
       audioEngine.stopTenseAmbience();
     };
-  }, [currentIndex, narrationEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [currentIndex, narrationEnabled, scene1Unlocked, assessmentModalKind]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleNext = () => {
     audioEngine.playSfx('click');
     setHotspotModalOpen(false);
+    if (currentIndex === STORY_SCENES.length - 1) {
+      onMarkSceneComplete(23);
+      setCurrentIndex(STORY_SCENES.length);
+      if (!latestPosttest) {
+        setAssessmentModalKind('posttest');
+      }
+      return;
+    }
     if (currentIndex < STORY_SCENES.length) {
       setCurrentIndex((prev) => prev + 1);
     }
@@ -124,6 +174,11 @@ export const HistoryStoryMode: React.FC<HistoryStoryModeProps> = ({
     ? GAME_ITEMS.find((it) => it.id === activeScene.hotspot?.rewardItemId)
     : undefined;
 
+  const posttestNGain =
+    latestPretest && latestPosttest
+      ? computeNGain(latestPretest.scorePercent, latestPosttest.scorePercent)
+      : null;
+
   return (
     <div className="min-h-screen w-full bg-[#e9dcc4] flex flex-col">
       {/* Top Bar */}
@@ -146,23 +201,73 @@ export const HistoryStoryMode: React.FC<HistoryStoryModeProps> = ({
             Sejarah Kerajaan Singasari
           </h1>
 
-          <button
-            type="button"
-            onClick={() => {
-              audioEngine.playSfx('click');
-              setShowSceneGrid(true);
-            }}
-            className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#2b1d12] text-sm font-bold flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <Grid className="w-4 h-4" />
-            <span>Pilih Adegan ({progress.completedScenes.length}/23)</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                audioEngine.stopNarration();
+                audioEngine.playSfx('click');
+                setAssessmentModalKind(isEpilogue || currentIndex >= 22 ? 'posttest' : 'pretest');
+              }}
+              className="hidden sm:flex px-3 py-2 rounded-xl bg-[#6b4226] hover:bg-[#7c4d2d] text-amber-100 text-xs sm:text-sm font-semibold items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <ClipboardCheck className="w-4 h-4 text-amber-300" />
+              <span>{isEpilogue || currentIndex >= 22 ? 'Posttest (20 Soal)' : 'Pretest (20 Soal)'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                audioEngine.playSfx('click');
+                setShowSceneGrid(true);
+              }}
+              className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-[#2b1d12] text-sm font-bold flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Grid className="w-4 h-4" />
+              <span>Pilih Adegan ({progress.completedScenes.length}/23)</span>
+            </button>
+          </div>
         </div>
       </header>
 
       {/* Main Content */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 flex flex-col justify-center">
-        {!isEpilogue && activeScene ? (
+        {!scene1Unlocked ? (
+          <div className="rounded-2xl border-4 border-[#5c3d24] bg-[#f7ecda] shadow-2xl p-8 text-center space-y-4">
+            <p className="text-xs font-bold uppercase tracking-widest text-amber-800">
+              Persiapan Sebelum Adegan 1
+            </p>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#2b1d12]">
+              Gerbang Pretest Opsional Kerajaan Singasari
+            </h2>
+            <p className="text-sm sm:text-base text-[#432c19] max-w-xl mx-auto">
+              Kerjakan 20 soal Pretest dengan Kode Sesi untuk mengukur pemahaman awalmu, atau lewati langsung menuju Adegan 1.
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.playSfx('click');
+                  setAssessmentModalKind('pretest');
+                }}
+                className="px-5 py-2.5 rounded-xl bg-[#b45309] hover:bg-[#92400e] text-white font-display font-bold text-sm cursor-pointer whitespace-nowrap"
+              >
+                Buka Pretest (20 Soal)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.playSfx('click');
+                  setScene1Unlocked(true);
+                  setAssessmentModalKind(null);
+                }}
+                className="px-5 py-2.5 rounded-xl bg-[#d6c29f] hover:bg-[#c8af84] text-[#2b1d12] font-semibold text-sm cursor-pointer whitespace-nowrap"
+              >
+                Lewati &amp; Buka Adegan 1
+              </button>
+            </div>
+          </div>
+        ) : !isEpilogue && activeScene ? (
           <div className="rounded-2xl border-4 border-[#5c3d24] bg-[#f7ecda] shadow-2xl overflow-hidden">
             {/* Stage + Right Wooden Speaker Panel matching Gambar 3.1.8 Bagian Adegan */}
             <div className="grid grid-cols-1 lg:grid-cols-12">
@@ -266,6 +371,30 @@ export const HistoryStoryMode: React.FC<HistoryStoryModeProps> = ({
                     )}
                   </div>
 
+                  {/* Quick Pretest/Posttest Trigger on Scene 1 or Scene 23 */}
+                  {(activeScene.id === 1 || activeScene.id === 23) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        audioEngine.stopNarration();
+                        audioEngine.playSfx('click');
+                        setAssessmentModalKind(activeScene.id === 1 ? 'pretest' : 'posttest');
+                      }}
+                      className="w-full py-2 px-3 rounded-xl bg-[#3d2817] hover:bg-[#4a2f1a] border border-amber-400/40 text-amber-200 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    >
+                      <ClipboardCheck className="w-4 h-4 text-amber-300 shrink-0" />
+                      <span>
+                        {activeScene.id === 1
+                          ? latestPretest
+                            ? `Pretest: ${latestPretest.scorePercent}/100`
+                            : 'Pretest Opsional (20 Soal)'
+                          : latestPosttest
+                            ? `Posttest: ${latestPosttest.scorePercent}/100`
+                            : 'Posttest Opsional (20 Soal)'}
+                      </span>
+                    </button>
+                  )}
+
                   {/* Characters in scene */}
                   <div>
                     <p className="text-xs font-semibold text-amber-200/80 mb-1.5">Tokoh dalam Adegan:</p>
@@ -318,7 +447,7 @@ export const HistoryStoryMode: React.FC<HistoryStoryModeProps> = ({
                   type="button"
                   onClick={handlePrev}
                   disabled={currentIndex === 0}
-                  className="px-4 py-2.5 rounded-xl bg-[#d6c29f] hover:bg-[#c8af84] disabled:opacity-40 text-[#2b1d12] font-semibold text-sm flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+                  className="px-4 py-2.5 rounded-xl bg-[#d6c29f] hover:bg-[#c8af84] disabled:opacity-40 text-[#2b1d12] font-semibold text-sm flex items-center gap-2 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>Sebelumnya</span>
@@ -326,9 +455,13 @@ export const HistoryStoryMode: React.FC<HistoryStoryModeProps> = ({
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="px-5 py-2.5 rounded-xl bg-[#b45309] hover:bg-[#92400e] text-white font-display font-semibold text-sm flex items-center gap-2 shadow cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-[#b45309] hover:bg-[#92400e] text-white font-display font-semibold text-sm flex items-center gap-2 shadow cursor-pointer whitespace-nowrap"
                 >
-                  <span>{currentIndex === STORY_SCENES.length - 1 ? 'Penutup & Kolase' : 'Selanjutnya'}</span>
+                  <span>
+                    {currentIndex === STORY_SCENES.length - 1
+                      ? 'Selesai Adegan 23 & Posttest'
+                      : 'Selanjutnya'}
+                  </span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
@@ -346,6 +479,46 @@ export const HistoryStoryMode: React.FC<HistoryStoryModeProps> = ({
                 “Dari Ken Arok hingga runtuhnya Singasari, kita belajar bahwa kekuasaan, ambisi, dan
                 kebijaksanaan menentukan sejarah.”
               </p>
+            </div>
+
+            {/* Posttest Opsional & Ringkasan Pretest-Posttest sesudah Adegan 23 */}
+            <div className="p-5 rounded-xl bg-[#efe1c6] border-2 border-[#cfb68d] flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#7c4d2d]">
+                  Evaluasi Sesudah Adegan 23 (Opsional)
+                </p>
+                <h3 className="font-display text-lg font-bold text-[#2b1d12]">
+                  {latestPosttest
+                    ? `Posttest Selesai · Skor ${latestPosttest.scorePercent}/100`
+                    : 'Uji Pemahamanmu dengan Posttest (20 Soal)'}
+                </h3>
+                <p className="text-xs text-[#432c19] font-mono-num">
+                  {latestPosttest
+                    ? `Sesi ${latestPosttest.sessionCode} · Selesai ${formatAssessmentTimestamp(
+                        latestPosttest.submittedAt
+                      )}${
+                        latestPretest && posttestNGain
+                          ? ` · Pretest ${latestPretest.scorePercent} → Posttest ${latestPosttest.scorePercent} (N-Gain ${
+                              posttestNGain.value !== null ? posttestNGain.value.toFixed(2) : '-'
+                            })`
+                          : ''
+                      }`
+                    : 'Gunakan Kode Sesi yang sama dengan Pretest (jika ada) untuk melihat N-Gain peningkatan belajarmu.'}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.stopNarration();
+                  audioEngine.playSfx('click');
+                  setAssessmentModalKind('posttest');
+                }}
+                className="px-5 py-2.5 rounded-xl bg-[#b45309] hover:bg-[#92400e] text-white font-display font-bold text-sm flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <ClipboardCheck className="w-4 h-4" />
+                <span>{latestPosttest ? 'Lihat / Ulangi Posttest' : 'Kerjakan Posttest (20 Soal)'}</span>
+              </button>
             </div>
 
             <div className="border-t border-[#d6c29f] pt-5">
@@ -402,7 +575,7 @@ export const HistoryStoryMode: React.FC<HistoryStoryModeProps> = ({
               <button
                 type="button"
                 onClick={handlePrev}
-                className="px-4 py-2.5 rounded-xl bg-[#d6c29f] hover:bg-[#c8af84] text-[#2b1d12] font-semibold text-sm flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-[#d6c29f] hover:bg-[#c8af84] text-[#2b1d12] font-semibold text-sm flex items-center gap-2 cursor-pointer whitespace-nowrap"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Kembali ke Adegan 23</span>
@@ -414,7 +587,7 @@ export const HistoryStoryMode: React.FC<HistoryStoryModeProps> = ({
                   audioEngine.playSfx('collect');
                   onGoToGame();
                 }}
-                className="px-6 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-display text-base font-semibold shadow-lg cursor-pointer"
+                className="px-6 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white font-display text-base font-semibold shadow-lg cursor-pointer whitespace-nowrap"
               >
                 Lanjut ke Peta Permainan & Kuis →
               </button>
@@ -494,6 +667,7 @@ export const HistoryStoryMode: React.FC<HistoryStoryModeProps> = ({
                     type="button"
                     onClick={() => {
                       audioEngine.playSfx('click');
+                      setScene1Unlocked(true);
                       setCurrentIndex(idx);
                       setShowSceneGrid(false);
                     }}
@@ -517,6 +691,7 @@ export const HistoryStoryMode: React.FC<HistoryStoryModeProps> = ({
                 type="button"
                 onClick={() => {
                   audioEngine.playSfx('click');
+                  setScene1Unlocked(true);
                   setCurrentIndex(STORY_SCENES.length);
                   setShowSceneGrid(false);
                 }}
@@ -531,6 +706,27 @@ export const HistoryStoryMode: React.FC<HistoryStoryModeProps> = ({
           </div>
         </div>
       )}
+
+      {/* Pretest / Posttest Modal */}
+      {assessmentModalKind && (
+        <PrePostTestModal
+          open={Boolean(assessmentModalKind)}
+          kind={assessmentModalKind}
+          playerProfile={playerProfile}
+          initialSessionCode={activeSessionCode || latestPretest?.sessionCode}
+          previousAttempts={assessmentAttempts}
+          onComplete={(attempt) => {
+            onSaveAssessmentAttempt(attempt);
+          }}
+          onSkipOrFinish={() => {
+            if (assessmentModalKind === 'pretest') {
+              setScene1Unlocked(true);
+            }
+            setAssessmentModalKind(null);
+          }}
+        />
+      )}
     </div>
   );
 };
+

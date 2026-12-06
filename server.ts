@@ -14,9 +14,40 @@ const DATA_DIR = path.resolve(__dirname, 'data');
 const LEADERBOARD_FILE = path.join(DATA_DIR, 'leaderboard.json');
 const TEACHER_RECORDS_FILE = path.join(DATA_DIR, 'teacher_records.json');
 const TEACHER_AUTH_FILE = path.join(DATA_DIR, 'teacher-auth.json');
+const ASSESSMENT_SESSIONS_FILE = path.join(DATA_DIR, 'assessment_sessions.json');
+const ASSESSMENT_ATTEMPTS_FILE = path.join(DATA_DIR, 'assessment_attempts.json');
 const SUPABASE_LEADERBOARD_TABLE = 'leaderboard';
 const TP_KEYS = ['TP1', 'TP2', 'TP3', 'TP4', 'TP5', 'TP6'] as const;
 type TpKey = (typeof TP_KEYS)[number];
+
+interface AssessmentSessionConfig {
+  code: string;
+  title: string;
+  className?: string;
+  durationMinutes: number;
+  active: boolean;
+  createdAt: string;
+  source?: 'teacher' | 'env' | 'default';
+}
+
+interface AssessmentAttempt {
+  id: string;
+  playerId: string;
+  nama: string;
+  noAbsen: string;
+  kelas: string;
+  sessionCode: string;
+  kind: 'pretest' | 'posttest';
+  answers: number[];
+  scorePercent: number;
+  correctCount: number;
+  totalQuestions: number;
+  tpScores: Record<TpKey, number>;
+  startedAt: string;
+  submittedAt: string;
+  durationSeconds: number;
+  autoSubmitted?: boolean;
+}
 
 interface ServerLeaderboardEntry {
   id: string;
@@ -218,6 +249,99 @@ async function upsertTeacherTelemetry(record: TeacherTelemetryRecord): Promise<v
   };
   writeQueue = writeQueue.then(runWrite, runWrite);
   return writeQueue;
+}
+
+function sanitizeSessionCode(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, '')
+    .slice(0, 32);
+}
+
+function clampAssessmentInt(val: unknown, min: number, max: number, fallback: number): number {
+  const n = typeof val === 'number' && Number.isFinite(val) ? Math.floor(val) : fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function normalizeAssessmentIso(raw: unknown, fallbackIso: string): string {
+  if (typeof raw === 'string' && raw.trim()) {
+    const parsed = new Date(raw);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toISOString();
+    }
+  }
+  return fallbackIso;
+}
+
+async function readAssessmentSessionsFile(): Promise<AssessmentSessionConfig[]> {
+  try {
+    const raw = await fs.readFile(ASSESSMENT_SESSIONS_FILE, 'utf-8');
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as AssessmentSessionConfig[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function writeAssessmentSessionsFile(sessions: AssessmentSessionConfig[]): Promise<void> {
+  const runWrite = async () => {
+    await fs.mkdir(DATA_DIR, { recursive: true });
+    const uniqueSuffix = `${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
+    const tempPath = `${ASSESSMENT_SESSIONS_FILE}.${uniqueSuffix}.tmp`;
+    await fs.writeFile(tempPath, JSON.stringify(sessions, null, 2), 'utf-8');
+    await fs.rename(tempPath, ASSESSMENT_SESSIONS_FILE);
+  };
+  writeQueue = writeQueue.then(runWrite, runWrite);
+  return writeQueue;
+}
+
+async function readAssessmentAttemptsFile(): Promise<AssessmentAttempt[]> {
+  try {
+    const raw = await fs.readFile(ASSESSMENT_ATTEMPTS_FILE, 'utf-8');
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as AssessmentAttempt[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function writeAssessmentAttemptsFile(attempts: AssessmentAttempt[]): Promise<void> {
+  const runWrite = async () => {
+    await fs.mkdir(DATA_DIR, { recursive: true });
+    const uniqueSuffix = `${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
+    const tempPath = `${ASSESSMENT_ATTEMPTS_FILE}.${uniqueSuffix}.tmp`;
+    await fs.writeFile(tempPath, JSON.stringify(attempts, null, 2), 'utf-8');
+    await fs.rename(tempPath, ASSESSMENT_ATTEMPTS_FILE);
+  };
+  writeQueue = writeQueue.then(runWrite, runWrite);
+  return writeQueue;
+}
+
+function resolveBuiltinAssessmentSession(code: string): AssessmentSessionConfig | null {
+  if (code === 'SESI-MANDIRI') {
+    return {
+      code: 'SESI-MANDIRI',
+      title: 'Sesi Belajar Mandiri (Terbuka)',
+      durationMinutes: 15,
+      active: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      source: 'default',
+    };
+  }
+  const envClassCode = sanitizeSessionCode(process.env.TEACHER_CLASS_CODE || '');
+  if (envClassCode && code === envClassCode) {
+    return {
+      code: envClassCode,
+      title: `Sesi Kelas ${envClassCode}`,
+      durationMinutes: 15,
+      active: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      source: 'env',
+    };
+  }
+  return null;
 }
 
 function estimateTeacherFields(entry: ServerLeaderboardEntry, telemetry?: TeacherTelemetryRecord) {
@@ -940,6 +1064,210 @@ async function startServer() {
     loginAttemptLog.delete(clientIp);
     const { token, expiresAt } = issueTeacherToken(matchedVia);
     res.json({ ok: true, token, expiresAt, via: matchedVia });
+  });
+
+  // --- PRETEST & POSTTEST TERINTEGRASI KODE SESI ---
+  app.get('/api/assessments', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const action = typeof req.query.action === 'string' ? req.query.action.trim() : '';
+
+    if (action === 'verify-session') {
+      const code = sanitizeSessionCode(req.query.code);
+      if (!code || code.length < 3) {
+        res.status(400).json({
+          valid: false,
+          error: 'Masukkan Kode Sesi minimal 3 karakter (contoh: SESI-MANDIRI).',
+        });
+        return;
+      }
+
+      const sessions = await readAssessmentSessionsFile();
+      const matched = sessions.find((s) => s.code === code);
+      if (matched) {
+        if (!matched.active) {
+          res.json({
+            valid: false,
+            error: `Sesi "${code}" saat ini sedang ditutup oleh guru.`,
+          });
+          return;
+        }
+        res.json({ valid: true, session: matched });
+        return;
+      }
+
+      const builtin = resolveBuiltinAssessmentSession(code);
+      if (builtin) {
+        res.json({ valid: true, session: builtin });
+        return;
+      }
+
+      res.json({
+        valid: false,
+        error: `Kode Sesi "${code}" belum terdaftar. Periksa kembali kode dari guru atau gunakan SESI-MANDIRI.`,
+      });
+      return;
+    }
+
+    if (action === 'teacher-list') {
+      const authCheck = verifyTeacherToken(req.headers.authorization);
+      if (!authCheck.valid) {
+        res.status(401).json({ error: 'Akses ditolak. Silakan masuk melalui Portal Guru.' });
+        return;
+      }
+      const [sessions, attempts] = await Promise.all([
+        readAssessmentSessionsFile(),
+        readAssessmentAttemptsFile(),
+      ]);
+      res.json({ sessions, attempts });
+      return;
+    }
+
+    res.status(400).json({ error: 'Parameter action tidak dikenali.' });
+  });
+
+  app.post('/api/assessments', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    const body = req.body as {
+      action?: string;
+      code?: string;
+      title?: string;
+      className?: string;
+      durationMinutes?: number;
+      active?: boolean;
+      attempt?: Partial<AssessmentAttempt>;
+    };
+    const action = body.action || 'submit';
+
+    if (action === 'create-session') {
+      const authCheck = verifyTeacherToken(req.headers.authorization);
+      if (!authCheck.valid) {
+        res.status(401).json({ error: 'Akses ditolak. Token guru tidak valid.' });
+        return;
+      }
+
+      const code = sanitizeSessionCode(body.code);
+      const title = typeof body.title === 'string' ? body.title.trim().slice(0, 80) : '';
+      const className =
+        typeof body.className === 'string' ? body.className.trim().toUpperCase().slice(0, 24) : undefined;
+      const durationMinutes = clampAssessmentInt(body.durationMinutes, 5, 60, 15);
+
+      if (code.length < 3) {
+        res.status(400).json({ error: 'Kode Sesi minimal 3 karakter huruf/angka.' });
+        return;
+      }
+
+      const sessions = await readAssessmentSessionsFile();
+      const nextSession: AssessmentSessionConfig = {
+        code,
+        title: title || `Evaluasi ${code}`,
+        className: className || undefined,
+        durationMinutes,
+        active: true,
+        createdAt: new Date().toISOString(),
+        source: 'teacher',
+      };
+
+      const existingIdx = sessions.findIndex((s) => s.code === code);
+      if (existingIdx >= 0) {
+        sessions[existingIdx] = nextSession;
+      } else {
+        sessions.unshift(nextSession);
+      }
+
+      await writeAssessmentSessionsFile(sessions);
+      res.json({ ok: true, session: nextSession, sessions });
+      return;
+    }
+
+    if (action === 'toggle-session') {
+      const authCheck = verifyTeacherToken(req.headers.authorization);
+      if (!authCheck.valid) {
+        res.status(401).json({ error: 'Akses ditolak. Token guru tidak valid.' });
+        return;
+      }
+
+      const code = sanitizeSessionCode(body.code);
+      const sessions = await readAssessmentSessionsFile();
+      const target = sessions.find((s) => s.code === code);
+      if (!target) {
+        res.status(404).json({ error: 'Kode Sesi tidak ditemukan.' });
+        return;
+      }
+      target.active = typeof body.active === 'boolean' ? body.active : !target.active;
+      await writeAssessmentSessionsFile(sessions);
+      res.json({ ok: true, session: target, sessions });
+      return;
+    }
+
+    if (action === 'submit') {
+      const raw = body.attempt;
+      if (!raw || typeof raw !== 'object') {
+        res.status(400).json({ error: 'Data hasil tes tidak valid.' });
+        return;
+      }
+
+      const nama = typeof raw.nama === 'string' ? raw.nama.trim().slice(0, 60) : '';
+      const noAbsen = typeof raw.noAbsen === 'string' ? raw.noAbsen.trim().slice(0, 12) : '';
+      const kelas = typeof raw.kelas === 'string' ? raw.kelas.trim().toUpperCase().slice(0, 20) : '';
+      const sessionCode = sanitizeSessionCode(raw.sessionCode) || 'SESI-MANDIRI';
+      const kind = raw.kind === 'posttest' ? 'posttest' : 'pretest';
+
+      if (!nama || !kelas) {
+        res.status(400).json({ error: 'Identitas siswa wajib diisi sebelum mengumpulkan tes.' });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const submittedAt = normalizeAssessmentIso(raw.submittedAt, nowIso);
+      const startedAt = normalizeAssessmentIso(raw.startedAt, submittedAt);
+
+      const rawTp = (raw.tpScores || {}) as Partial<Record<TpKey, unknown>>;
+      const tpScores: Record<TpKey, number> = {
+        TP1: clampAssessmentInt(rawTp.TP1, 0, 100, 0),
+        TP2: clampAssessmentInt(rawTp.TP2, 0, 100, 0),
+        TP3: clampAssessmentInt(rawTp.TP3, 0, 100, 0),
+        TP4: clampAssessmentInt(rawTp.TP4, 0, 100, 0),
+        TP5: clampAssessmentInt(rawTp.TP5, 0, 100, 0),
+        TP6: clampAssessmentInt(rawTp.TP6, 0, 100, 0),
+      };
+
+      const playerId =
+        typeof raw.playerId === 'string' && raw.playerId.trim()
+          ? raw.playerId.trim().slice(0, 120)
+          : `${kelas.toLowerCase()}__${noAbsen.toLowerCase()}__${nama.toLowerCase().replace(/\s+/g, '_')}`;
+
+      const safeAttempt: AssessmentAttempt = {
+        id:
+          typeof raw.id === 'string' && raw.id.trim()
+            ? raw.id.trim().slice(0, 120)
+            : `${playerId}__${sessionCode}__${kind}__${Date.now()}`,
+        playerId,
+        nama,
+        noAbsen,
+        kelas,
+        sessionCode,
+        kind,
+        answers: Array.isArray(raw.answers)
+          ? raw.answers.slice(0, 20).map((a) => clampAssessmentInt(a, -1, 3, -1))
+          : [],
+        scorePercent: clampAssessmentInt(raw.scorePercent, 0, 100, 0),
+        correctCount: clampAssessmentInt(raw.correctCount, 0, 20, 0),
+        totalQuestions: 20,
+        tpScores,
+        startedAt,
+        submittedAt,
+        durationSeconds: clampAssessmentInt(raw.durationSeconds, 0, 7200, 0),
+        autoSubmitted: Boolean(raw.autoSubmitted),
+      };
+
+      const attempts = await readAssessmentAttemptsFile();
+      const updated = [safeAttempt, ...attempts.filter((item) => item.id !== safeAttempt.id)].slice(0, 1500);
+      await writeAssessmentAttemptsFile(updated);
+      res.json({ ok: true, attempt: safeAttempt });
+      return;
+    }
+
+    res.status(400).json({ error: 'Aksi tidak valid.' });
   });
 
   // Synthesize Indonesian narration with standard storyteller voice

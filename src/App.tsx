@@ -14,6 +14,7 @@ import { HERO_BADGES, evaluateUnlockedBadges, getActiveHeroTitle } from './data/
 import { buildTpScorePercentMap, computeQuizScore } from './data/learningObjectives';
 import {
   AppView,
+  AssessmentAttempt,
   AudioSettings,
   HeroBadge,
   ItemId,
@@ -22,6 +23,12 @@ import {
   PlayerProfile,
   PlayerProgress,
 } from './types/game';
+import {
+  loadLocalAssessmentAttempts,
+  loadPlayerSessionCode,
+  saveLocalAssessmentAttempt,
+  savePlayerSessionCode,
+} from './utils/assessmentStorage';
 import { audioEngine } from './utils/audio';
 import {
   fetchLeaderboardViaViteClient,
@@ -139,6 +146,30 @@ export default function App() {
   });
 
   const knownBadgesRef = useRef<Set<string>>(new Set(evaluateUnlockedBadges(progress)));
+
+  const [assessmentAttempts, setAssessmentAttempts] = useState<AssessmentAttempt[]>(() =>
+    loadLocalAssessmentAttempts(playerProfile?.id)
+  );
+  const [activeSessionCode, setActiveSessionCode] = useState<string>(() =>
+    loadPlayerSessionCode(playerProfile?.id)
+  );
+
+  useEffect(() => {
+    setAssessmentAttempts(loadLocalAssessmentAttempts(playerProfile?.id));
+    setActiveSessionCode(loadPlayerSessionCode(playerProfile?.id));
+  }, [playerProfile?.id]);
+
+  const handleSaveAssessmentAttempt = useCallback(
+    (attempt: AssessmentAttempt) => {
+      saveLocalAssessmentAttempt(attempt);
+      if (playerProfile?.id) {
+        savePlayerSessionCode(playerProfile.id, attempt.sessionCode);
+      }
+      setActiveSessionCode(attempt.sessionCode);
+      setAssessmentAttempts(loadLocalAssessmentAttempts(playerProfile?.id));
+    },
+    [playerProfile?.id]
+  );
 
   useEffect(() => {
     try {
@@ -649,6 +680,10 @@ export default function App() {
           onMarkSceneComplete={handleMarkSceneComplete}
           onDiscoverHotspot={handleDiscoverHotspot}
           narrationEnabled={audioSettings.narrationEnabled}
+          playerProfile={playerProfile}
+          assessmentAttempts={assessmentAttempts}
+          activeSessionCode={activeSessionCode}
+          onSaveAssessmentAttempt={handleSaveAssessmentAttempt}
         />
       )}
 

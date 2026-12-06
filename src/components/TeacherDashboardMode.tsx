@@ -2,7 +2,11 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
+  Check,
+  ClipboardCheck,
   ClipboardList,
+  Clock,
+  Copy,
   Download,
   Eye,
   EyeOff,
@@ -11,13 +15,27 @@ import {
   KeyRound,
   Lock,
   LogOut,
+  Plus,
+  Power,
   RefreshCw,
   Search,
   ShieldCheck,
   Target,
   Users,
 } from 'lucide-react';
-import { LearningObjectiveId, TeacherStudentRecord } from '../types/game';
+import {
+  computeNGain,
+  DEFAULT_ASSESSMENT_DURATION_MINUTES,
+  formatAssessmentTimestamp,
+  formatDurationClock,
+} from '../data/prePostQuestions';
+import {
+  AssessmentAttempt,
+  AssessmentSessionConfig,
+  LearningObjectiveId,
+  TeacherStudentRecord,
+} from '../types/game';
+import { loadLocalAssessmentAttempts } from '../utils/assessmentStorage';
 import { audioEngine } from '../utils/audio';
 import { LearningReportModal } from './LearningReportModal';
 
@@ -83,10 +101,25 @@ export const TeacherDashboardMode: React.FC<TeacherDashboardModeProps> = ({ onBa
   const [authError, setAuthError] = useState<string | null>(null);
 
   // Student dashboard state
+  const [activeTab, setActiveTab] = useState<'RECAP' | 'ASSESSMENTS'>('RECAP');
   const [students, setStudents] = useState<TeacherStudentRecord[]>([]);
   const [studentsLoading, setStudentsLoading] = useState(false);
   const [studentsError, setStudentsError] = useState<string | null>(null);
   const [storageMode, setStorageMode] = useState<string>('supabase');
+
+  // Pretest-Posttest & Kode Sesi state
+  const [assessmentSessions, setAssessmentSessions] = useState<AssessmentSessionConfig[]>([]);
+  const [assessmentAttempts, setAssessmentAttempts] = useState<AssessmentAttempt[]>([]);
+  const [assessmentsLoading, setAssessmentsLoading] = useState(false);
+  const [assessmentNotice, setAssessmentNotice] = useState<string | null>(null);
+  const [newSessionCode, setNewSessionCode] = useState('');
+  const [newSessionTitle, setNewSessionTitle] = useState('');
+  const [newSessionDuration, setNewSessionDuration] = useState<number>(
+    DEFAULT_ASSESSMENT_DURATION_MINUTES
+  );
+  const [creatingSession, setCreatingSession] = useState(false);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [selectedSessionFilter, setSelectedSessionFilter] = useState<string>('ALL');
 
   // Filters
   const [selectedClass, setSelectedClass] = useState<string>('ALL');
@@ -122,6 +155,44 @@ export const TeacherDashboardMode: React.FC<TeacherDashboardModeProps> = ({ onBa
   useEffect(() => {
     loadTeacherStatus();
   }, [loadTeacherStatus]);
+
+  const fetchAssessmentsData = useCallback(async (token: string) => {
+    setAssessmentsLoading(true);
+    setAssessmentNotice(null);
+    try {
+      const res = await fetch('/api/assessments?action=teacher-list', {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
+        const data = (await res.json()) as {
+          sessions?: AssessmentSessionConfig[];
+          attempts?: AssessmentAttempt[];
+        };
+        setAssessmentSessions(Array.isArray(data.sessions) ? data.sessions : []);
+        const serverAttempts = Array.isArray(data.attempts) ? data.attempts : [];
+        const localAttempts = loadLocalAssessmentAttempts();
+        const mergedMap = new Map<string, AssessmentAttempt>();
+        localAttempts.forEach((a) => mergedMap.set(a.id, a));
+        serverAttempts.forEach((a) => mergedMap.set(a.id, a));
+        setAssessmentAttempts(
+          Array.from(mergedMap.values()).sort((a, b) =>
+            b.submittedAt.localeCompare(a.submittedAt)
+          )
+        );
+      } else {
+        setAssessmentAttempts(loadLocalAssessmentAttempts());
+      }
+    } catch {
+      setAssessmentAttempts(loadLocalAssessmentAttempts());
+    } finally {
+      setAssessmentsLoading(false);
+    }
+  }, []);
 
   const fetchStudents = useCallback(async (token: string) => {
     setStudentsLoading(true);
@@ -184,7 +255,7 @@ export const TeacherDashboardMode: React.FC<TeacherDashboardModeProps> = ({ onBa
       setCredentialInput('');
       setAuthToken(data.token);
       setAuthVia(data.via || 'pin');
-      await fetchStudents(data.token);
+      await Promise.all([fetchStudents(data.token), fetchAssessmentsData(data.token)]);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Gagal masuk ke Portal Guru.');
     } finally {
@@ -222,7 +293,7 @@ export const TeacherDashboardMode: React.FC<TeacherDashboardModeProps> = ({ onBa
       setAuthToken(data.token);
       setAuthVia(data.via || 'pin');
       await loadTeacherStatus();
-      await fetchStudents(data.token);
+      await Promise.all([fetchStudents(data.token), fetchAssessmentsData(data.token)]);
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Gagal membuat PIN Guru.');
     } finally {
@@ -230,10 +301,88 @@ export const TeacherDashboardMode: React.FC<TeacherDashboardModeProps> = ({ onBa
     }
   };
 
+  const handleCreateSession = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!authToken) return;
+    audioEngine.playSfx('click');
+    setAssessmentNotice(null);
+    setCreatingSession(true);
+    try {
+      const res = await fetch('/api/assessments', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        cache: 'no-store',
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          action: 'create-session',
+          code: newSessionCode.trim(),
+          title: newSessionTitle.trim(),
+          durationMinutes: newSessionDuration,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        session?: AssessmentSessionConfig;
+        sessions?: AssessmentSessionConfig[];
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Gagal membuat Kode Sesi.');
+      }
+      if (Array.isArray(data.sessions)) {
+        setAssessmentSessions(data.sessions);
+      }
+      setAssessmentNotice(
+        `Kode Sesi ${data.session?.code} (${data.session?.durationMinutes} menit) siap dibagikan ke siswa.`
+      );
+      setNewSessionCode('');
+      setNewSessionTitle('');
+    } catch (err) {
+      setAssessmentNotice(err instanceof Error ? err.message : 'Gagal membuat Kode Sesi.');
+    } finally {
+      setCreatingSession(false);
+    }
+  };
+
+  const handleToggleSession = async (code: string, nextActive: boolean) => {
+    if (!authToken) return;
+    audioEngine.playSfx('click');
+    try {
+      const res = await fetch('/api/assessments', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        cache: 'no-store',
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          action: 'toggle-session',
+          code,
+          active: nextActive,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        sessions?: AssessmentSessionConfig[];
+      };
+      if (res.ok && data.ok && Array.isArray(data.sessions)) {
+        setAssessmentSessions(data.sessions);
+      }
+    } catch {
+      // Ignore transient network errors
+    }
+  };
+
   const handleLockSession = () => {
     audioEngine.playSfx('click');
     setAuthToken(null);
     setStudents([]);
+    setAssessmentSessions([]);
+    setAssessmentAttempts([]);
     setInspectedStudent(null);
   };
 
@@ -441,6 +590,215 @@ export const TeacherDashboardMode: React.FC<TeacherDashboardModeProps> = ({ onBa
     const dateTag = new Date().toISOString().slice(0, 10);
     link.href = url;
     link.download = `rekap-nilai-singasari-${classTag}-${dateTag}.xls`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const availableSessionCodes = useMemo(() => {
+    const codes = new Set<string>();
+    assessmentSessions.forEach((s) => codes.add(s.code));
+    assessmentAttempts.forEach((a) => codes.add(a.sessionCode));
+    return Array.from(codes).sort();
+  }, [assessmentSessions, assessmentAttempts]);
+
+  const pairedAssessmentRows = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        key: string;
+        playerId: string;
+        nama: string;
+        noAbsen: string;
+        kelas: string;
+        sessionCode: string;
+        pretest?: AssessmentAttempt;
+        posttest?: AssessmentAttempt;
+      }
+    >();
+
+    // Iterasi urut lama -> baru agar attempt terbaru per jenis menimpa
+    const chronological = [...assessmentAttempts].sort((a, b) =>
+      a.submittedAt.localeCompare(b.submittedAt)
+    );
+    chronological.forEach((att) => {
+      const key = `${att.playerId}__${att.sessionCode}`;
+      const existing = map.get(key) || {
+        key,
+        playerId: att.playerId,
+        nama: att.nama,
+        noAbsen: att.noAbsen,
+        kelas: att.kelas,
+        sessionCode: att.sessionCode,
+      };
+      if (att.kind === 'pretest') existing.pretest = att;
+      else existing.posttest = att;
+      map.set(key, existing);
+    });
+
+    const q = searchQuery.trim().toLowerCase();
+    return Array.from(map.values())
+      .filter((row) => {
+        const sessionOk =
+          selectedSessionFilter === 'ALL' || row.sessionCode === selectedSessionFilter;
+        const classOk = selectedClass === 'ALL' || row.kelas === selectedClass;
+        const queryOk =
+          !q ||
+          row.nama.toLowerCase().includes(q) ||
+          row.noAbsen.toLowerCase().includes(q) ||
+          row.sessionCode.toLowerCase().includes(q);
+        return sessionOk && classOk && queryOk;
+      })
+      .sort((a, b) => {
+        const latestA = a.posttest?.submittedAt || a.pretest?.submittedAt || '';
+        const latestB = b.posttest?.submittedAt || b.pretest?.submittedAt || '';
+        return latestB.localeCompare(latestA);
+      });
+  }, [assessmentAttempts, selectedSessionFilter, selectedClass, searchQuery]);
+
+  const handleDownloadAssessmentsCsv = () => {
+    audioEngine.playSfx('click');
+    const headers = [
+      'No',
+      'Kode Sesi',
+      'No. Absen',
+      'Nama Siswa',
+      'Kelas',
+      'Skor Pretest',
+      'Pretest Benar (/20)',
+      'Pretest Mulai',
+      'Pretest Selesai',
+      'Durasi Pretest',
+      'Skor Posttest',
+      'Posttest Benar (/20)',
+      'Posttest Mulai',
+      'Posttest Selesai',
+      'Durasi Posttest',
+      'Selisih Skor',
+      'N-Gain',
+      'Kategori N-Gain',
+    ];
+
+    const rows = pairedAssessmentRows.map((row, idx) => {
+      const pre = row.pretest;
+      const post = row.posttest;
+      const diff = pre && post ? post.scorePercent - pre.scorePercent : '';
+      const ng = pre && post ? computeNGain(pre.scorePercent, post.scorePercent) : null;
+      return [
+        idx + 1,
+        row.sessionCode,
+        row.noAbsen,
+        row.nama,
+        row.kelas,
+        pre ? pre.scorePercent : '-',
+        pre ? pre.correctCount : '-',
+        pre ? formatAssessmentTimestamp(pre.startedAt) : '-',
+        pre ? formatAssessmentTimestamp(pre.submittedAt) : '-',
+        pre ? formatDurationClock(pre.durationSeconds) : '-',
+        post ? post.scorePercent : '-',
+        post ? post.correctCount : '-',
+        post ? formatAssessmentTimestamp(post.startedAt) : '-',
+        post ? formatAssessmentTimestamp(post.submittedAt) : '-',
+        post ? formatDurationClock(post.durationSeconds) : '-',
+        diff === '' ? '-' : diff,
+        ng && ng.value !== null ? ng.value.toFixed(2) : '-',
+        ng ? ng.category : '-',
+      ];
+    });
+
+    const csvContent =
+      '\uFEFF' +
+      [headers, ...rows].map((r) => r.map((c) => csvEscape(c)).join(',')).join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const tag = selectedSessionFilter === 'ALL' ? 'semua-sesi' : selectedSessionFilter.toLowerCase();
+    link.href = url;
+    link.download = `rekap-pretest-posttest-${tag}-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadAssessmentsExcel = () => {
+    audioEngine.playSfx('click');
+    const headers = [
+      'No',
+      'Kode Sesi',
+      'No. Absen',
+      'Nama Siswa',
+      'Kelas',
+      'Skor Pretest',
+      'Pretest Mulai',
+      'Pretest Selesai',
+      'Durasi Pretest',
+      'Skor Posttest',
+      'Posttest Mulai',
+      'Posttest Selesai',
+      'Durasi Posttest',
+      'Selisih',
+      'N-Gain',
+      'Kategori N-Gain',
+    ];
+    const headerCells = headers
+      .map(
+        (h) =>
+          `<th style="background-color:#4a2f1a;color:#fef3c7;font-weight:bold;padding:6px 10px;border:1px solid #5c3d24;">${htmlEscape(
+            h
+          )}</th>`
+      )
+      .join('');
+    const bodyRows = pairedAssessmentRows
+      .map((row, idx) => {
+        const pre = row.pretest;
+        const post = row.posttest;
+        const diff = pre && post ? post.scorePercent - pre.scorePercent : '-';
+        const ng = pre && post ? computeNGain(pre.scorePercent, post.scorePercent) : null;
+        const vals = [
+          idx + 1,
+          row.sessionCode,
+          row.noAbsen,
+          row.nama,
+          row.kelas,
+          pre ? pre.scorePercent : '-',
+          pre ? formatAssessmentTimestamp(pre.startedAt) : '-',
+          pre ? formatAssessmentTimestamp(pre.submittedAt) : '-',
+          pre ? formatDurationClock(pre.durationSeconds) : '-',
+          post ? post.scorePercent : '-',
+          post ? formatAssessmentTimestamp(post.startedAt) : '-',
+          post ? formatAssessmentTimestamp(post.submittedAt) : '-',
+          post ? formatDurationClock(post.durationSeconds) : '-',
+          diff,
+          ng && ng.value !== null ? ng.value.toFixed(2) : '-',
+          ng ? ng.category : '-',
+        ];
+        return `<tr>${vals
+          .map(
+            (v) =>
+              `<td style="padding:5px 8px;border:1px solid #d6be96;">${htmlEscape(v)}</td>`
+          )
+          .join('')}</tr>`;
+      })
+      .join('');
+
+    const excelDoc = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" lang="id">
+<head><meta charset="UTF-8" /></head>
+<body>
+  <table>
+    <thead><tr>${headerCells}</tr></thead>
+    <tbody>${bodyRows}</tbody>
+  </table>
+</body>
+</html>`;
+    const blob = new Blob([excelDoc], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const tag = selectedSessionFilter === 'ALL' ? 'semua-sesi' : selectedSessionFilter.toLowerCase();
+    link.href = url;
+    link.download = `rekap-pretest-posttest-${tag}-${new Date().toISOString().slice(0, 10)}.xls`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -720,6 +1078,42 @@ export const TeacherDashboardMode: React.FC<TeacherDashboardModeProps> = ({ onBa
               </div>
             </div>
 
+            {/* Section Tab Switcher */}
+            <div className="flex flex-wrap items-center gap-2 border-b border-[#d6be96] pb-2">
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.playSfx('click');
+                  setActiveTab('RECAP');
+                }}
+                className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap ${
+                  activeTab === 'RECAP'
+                    ? 'bg-[#4a2f1a] text-amber-100'
+                    : 'bg-[#f7ecda] text-[#4a2f1a] border border-[#c8ab7b] hover:bg-[#efe1c6]'
+                }`}
+              >
+                <Users className="w-4 h-4" />
+                <span>Rekap Siswa &amp; TP1–TP6</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  audioEngine.playSfx('click');
+                  setActiveTab('ASSESSMENTS');
+                }}
+                className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap ${
+                  activeTab === 'ASSESSMENTS'
+                    ? 'bg-[#4a2f1a] text-amber-100'
+                    : 'bg-[#f7ecda] text-[#4a2f1a] border border-[#c8ab7b] hover:bg-[#efe1c6]'
+                }`}
+              >
+                <ClipboardCheck className="w-4 h-4" />
+                <span>Kode Sesi &amp; Pretest–Posttest</span>
+              </button>
+            </div>
+
+            {activeTab === 'RECAP' && (
+              <>
             {/* Filter & Export Controls */}
             <div className="rounded-2xl border-2 border-[#b9935a] bg-[#f7ecda] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2.5 flex-1">
@@ -894,6 +1288,350 @@ export const TeacherDashboardMode: React.FC<TeacherDashboardModeProps> = ({ onBa
                 </table>
               </div>
             </div>
+              </>
+            )}
+
+            {activeTab === 'ASSESSMENTS' && (
+              <div className="space-y-5">
+                {/* Create Kode Sesi Panel */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                  <form
+                    onSubmit={handleCreateSession}
+                    className="lg:col-span-5 rounded-2xl border-2 border-[#b9935a] bg-[#f7ecda] p-5 space-y-3.5"
+                  >
+                    <div>
+                      <h2 className="font-display text-lg font-bold text-[#2b1d12]">
+                        Buat Kode Sesi Pretest &amp; Posttest
+                      </h2>
+                      <p className="text-xs text-[#5c3d24] mt-0.5">
+                        Bagikan Kode Sesi kepada siswa untuk menghubungkan nilai Pretest (sebelum Adegan 1) dan Posttest (sesudah Adegan 23).
+                      </p>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="new-session-code"
+                        className="block text-xs font-bold uppercase tracking-wider text-[#5c3d24] mb-1"
+                      >
+                        Kode Sesi
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          id="new-session-code"
+                          type="text"
+                          value={newSessionCode}
+                          onChange={(e) => setNewSessionCode(e.target.value.toUpperCase())}
+                          placeholder="Misal: 4A-SESI1"
+                          required
+                          minLength={3}
+                          maxLength={32}
+                          className="flex-1 px-3 py-2 rounded-lg bg-white border border-[#c8ab7b] font-mono-num text-sm font-bold uppercase text-[#2b1d12]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
+                            setNewSessionCode(`SESI-${suffix}`);
+                          }}
+                          className="px-3 py-2 rounded-lg bg-[#efe1c6] hover:bg-[#e5d2ad] border border-[#c8ab7b] text-xs font-bold text-[#3d2817] cursor-pointer whitespace-nowrap"
+                        >
+                          Acak Kode
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <div className="sm:col-span-2">
+                        <label
+                          htmlFor="new-session-title"
+                          className="block text-xs font-bold uppercase tracking-wider text-[#5c3d24] mb-1"
+                        >
+                          Nama / Keterangan Sesi
+                        </label>
+                        <input
+                          id="new-session-title"
+                          type="text"
+                          value={newSessionTitle}
+                          onChange={(e) => setNewSessionTitle(e.target.value)}
+                          placeholder="Evaluasi Kelas IV A"
+                          maxLength={80}
+                          className="w-full px-3 py-2 rounded-lg bg-white border border-[#c8ab7b] text-sm text-[#2b1d12]"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="new-session-duration"
+                          className="block text-xs font-bold uppercase tracking-wider text-[#5c3d24] mb-1"
+                        >
+                          Timer (Menit)
+                        </label>
+                        <input
+                          id="new-session-duration"
+                          type="number"
+                          min={5}
+                          max={60}
+                          value={newSessionDuration}
+                          onChange={(e) =>
+                            setNewSessionDuration(Math.max(5, Math.min(60, Number(e.target.value) || 15)))
+                          }
+                          className="w-full px-3 py-2 rounded-lg bg-white border border-[#c8ab7b] font-mono-num text-sm font-bold text-[#2b1d12]"
+                        />
+                      </div>
+                    </div>
+
+                    {assessmentNotice && (
+                      <p className="text-xs bg-white border border-[#c8ab7b] rounded-lg px-3 py-2 text-[#2b1d12] font-medium">
+                        {assessmentNotice}
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={creatingSession}
+                      className="w-full py-2.5 px-4 rounded-xl bg-[#047857] hover:bg-[#059669] disabled:opacity-50 text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>{creatingSession ? 'Menyimpan...' : 'Buat & Aktifkan Kode Sesi'}</span>
+                    </button>
+                  </form>
+
+                  {/* Active Sessions List */}
+                  <div className="lg:col-span-7 rounded-2xl border-2 border-[#b9935a] bg-[#f7ecda] p-5 flex flex-col justify-between space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <h3 className="font-display text-lg font-bold text-[#2b1d12]">
+                          Daftar Kode Sesi Aktif
+                        </h3>
+                        <p className="text-xs text-[#5c3d24]">
+                          Kode bawaan <span className="font-mono-num font-bold">SESI-MANDIRI</span> (15 menit) selalu tersedia untuk latihan mandiri.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => authToken && fetchAssessmentsData(authToken)}
+                        disabled={assessmentsLoading}
+                        className="px-3 py-1.5 rounded-lg bg-[#efe1c6] hover:bg-[#e5d2ad] border border-[#c8ab7b] text-xs font-semibold text-[#3d2817] flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                      >
+                        <RefreshCw className={`w-3.5 h-3.5 ${assessmentsLoading ? 'animate-spin' : ''}`} />
+                        <span>Segarkan</span>
+                      </button>
+                    </div>
+
+                    {assessmentSessions.length === 0 ? (
+                      <div className="p-6 rounded-xl bg-white border border-[#d6be96] text-center text-xs text-[#5c3d24]">
+                        Belum ada Kode Sesi buatan guru. Buat Kode Sesi baru di sebelah kiri atau instruksikan siswa memakai <strong className="font-mono-num">SESI-MANDIRI</strong>.
+                      </div>
+                    ) : (
+                      <div className="space-y-2 max-h-[260px] overflow-y-auto wood-scroll pr-1">
+                        {assessmentSessions.map((ses) => (
+                          <div
+                            key={ses.code}
+                            className="p-3 rounded-xl bg-white border border-[#d6be96] flex flex-wrap items-center justify-between gap-3 text-xs"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 font-mono-num font-bold text-sm text-[#2b1d12]">
+                                <span>{ses.code}</span>
+                                <span aria-hidden="true">·</span>
+                                <span
+                                  className={
+                                    ses.active ? 'text-emerald-800 font-sans text-xs' : 'text-red-800 font-sans text-xs'
+                                  }
+                                >
+                                  {ses.active ? 'Aktif' : 'Ditutup'}
+                                </span>
+                              </div>
+                              <p className="text-[#5c3d24] mt-0.5 truncate">
+                                {ses.title} · Timer {ses.durationMinutes} Menit
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard?.writeText(ses.code);
+                                  setCopiedCode(ses.code);
+                                  window.setTimeout(() => setCopiedCode(null), 1800);
+                                }}
+                                className="px-2.5 py-1.5 rounded-lg bg-[#efe1c6] hover:bg-[#e5d2ad] text-[#2b1d12] font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                              >
+                                {copiedCode === ses.code ? (
+                                  <Check className="w-3.5 h-3.5 text-emerald-700" />
+                                ) : (
+                                  <Copy className="w-3.5 h-3.5" />
+                                )}
+                                <span>{copiedCode === ses.code ? 'Tersalin' : 'Salin'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleToggleSession(ses.code, !ses.active)}
+                                className={`px-2.5 py-1.5 rounded-lg font-semibold flex items-center gap-1 cursor-pointer whitespace-nowrap ${
+                                  ses.active
+                                    ? 'bg-red-50 hover:bg-red-100 border border-red-200 text-red-900'
+                                    : 'bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900'
+                                }`}
+                              >
+                                <Power className="w-3.5 h-3.5" />
+                                <span>{ses.active ? 'Tutup' : 'Aktifkan'}</span>
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Filter + Export Pretest-Posttest */}
+                <div className="rounded-2xl border-2 border-[#b9935a] bg-[#f7ecda] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5 flex-1">
+                    <select
+                      aria-label="Filter Kode Sesi"
+                      value={selectedSessionFilter}
+                      onChange={(e) => setSelectedSessionFilter(e.target.value)}
+                      className="px-3 py-2 rounded-lg bg-white border border-[#c8ab7b] font-mono-num text-sm font-semibold text-[#2b1d12] cursor-pointer"
+                    >
+                      <option value="ALL">Semua Kode Sesi</option>
+                      {availableSessionCodes.map((code) => (
+                        <option key={code} value={code}>
+                          Sesi {code}
+                        </option>
+                      ))}
+                    </select>
+
+                    <div className="relative flex-1 min-w-[200px] max-w-xs">
+                      <Search className="w-4 h-4 text-[#7c522c] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Cari nama atau kode sesi..."
+                        className="w-full pl-9 pr-3 py-2 rounded-lg bg-white border border-[#c8ab7b] text-sm text-[#2b1d12]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleDownloadAssessmentsCsv}
+                      disabled={pairedAssessmentRows.length === 0}
+                      className="px-3.5 py-2 rounded-lg bg-[#047857] hover:bg-[#059669] disabled:opacity-50 text-white text-sm font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>Ekspor CSV Pre-Post</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownloadAssessmentsExcel}
+                      disabled={pairedAssessmentRows.length === 0}
+                      className="px-3.5 py-2 rounded-lg bg-[#1d4ed8] hover:bg-[#2563eb] disabled:opacity-50 text-white text-sm font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    >
+                      <FileSpreadsheet className="w-4 h-4" />
+                      <span>Ekspor Excel Pre-Post</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Paired Pretest & Posttest Table */}
+                <div className="rounded-2xl border-4 border-[#5c3d24] bg-[#f7ecda] shadow-xl overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-sm">
+                      <thead>
+                        <tr className="bg-[#4a2f1a] text-amber-100 text-xs uppercase tracking-wider">
+                          <th className="py-3.5 px-4 font-bold whitespace-nowrap">Kode Sesi</th>
+                          <th className="py-3.5 px-4 font-bold">Nama &amp; Kelas</th>
+                          <th className="py-3.5 px-4 font-bold whitespace-nowrap">Pretest (Sebelum Adegan 1)</th>
+                          <th className="py-3.5 px-4 font-bold whitespace-nowrap">Posttest (Sesudah Adegan 23)</th>
+                          <th className="py-3.5 px-4 font-bold text-center whitespace-nowrap">Selisih &amp; N-Gain</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#d6be96]">
+                        {pairedAssessmentRows.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="py-12 text-center text-[#5c3d24]">
+                              Belum ada data pengumpulan Pretest atau Posttest yang sesuai filter.
+                            </td>
+                          </tr>
+                        ) : (
+                          pairedAssessmentRows.map((row) => {
+                            const pre = row.pretest;
+                            const post = row.posttest;
+                            const diff = pre && post ? post.scorePercent - pre.scorePercent : null;
+                            const ng = pre && post ? computeNGain(pre.scorePercent, post.scorePercent) : null;
+                            return (
+                              <tr key={row.key} className="bg-white hover:bg-[#faf2e3] text-[#2b1d12]">
+                                <td className="py-3 px-4 font-mono-num font-bold whitespace-nowrap">
+                                  {row.sessionCode}
+                                </td>
+                                <td className="py-3 px-4">
+                                  <p className="font-semibold">{row.nama}</p>
+                                  <p className="text-xs text-[#7c522c] font-mono-num">
+                                    Absen {row.noAbsen} · Kelas {row.kelas}
+                                  </p>
+                                </td>
+                                <td className="py-3 px-4 text-xs">
+                                  {pre ? (
+                                    <div className="space-y-0.5">
+                                      <p className="font-mono-num font-bold text-sm text-[#2b1d12]">
+                                        {pre.scorePercent}/100 ({pre.correctCount}/20)
+                                      </p>
+                                      <p className="font-mono-num text-[#6b4226] flex items-center gap-1">
+                                        <Clock className="w-3 h-3 shrink-0" />
+                                        <span>
+                                          {formatAssessmentTimestamp(pre.startedAt)} · {formatDurationClock(pre.durationSeconds)}
+                                        </span>
+                                      </p>
+                                    </div>
+                                  ) : (
+                                    <span className="text-[#7c522c]">Belum dikerjakan</span>
+                                  )}
+                                </td>
+                                <td className="py-3 px-4 text-xs">
+                                  {post ? (
+                                    <div className="space-y-0.5">
+                                      <p className="font-mono-num font-bold text-sm text-emerald-800">
+                                        {post.scorePercent}/100 ({post.correctCount}/20)
+                                      </p>
+                                      <p className="font-mono-num text-[#6b4226] flex items-center gap-1">
+                                        <Clock className="w-3 h-3 shrink-0" />
+                                        <span>
+                                          {formatAssessmentTimestamp(post.startedAt)} · {formatDurationClock(post.durationSeconds)}
+                                        </span>
+                                      </p>
+                                    </div>
+                                  ) : (
+                                    <span className="text-[#7c522c]">Belum dikerjakan</span>
+                                  )}
+                                </td>
+                                <td className="py-3 px-4 text-center font-mono-num whitespace-nowrap">
+                                  {diff !== null && ng ? (
+                                    <div>
+                                      <p
+                                        className={`font-bold ${
+                                          diff >= 0 ? 'text-emerald-800' : 'text-red-800'
+                                        }`}
+                                      >
+                                        {diff >= 0 ? `+${diff}` : diff} poin
+                                      </p>
+                                      <p className="text-xs text-[#5c3d24]">
+                                        N-Gain {ng.value !== null ? ng.value.toFixed(2) : '-'} ({ng.category})
+                                      </p>
+                                    </div>
+                                  ) : (
+                                    <span className="text-xs text-[#7c522c]">Menunggu pasangan tes</span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </main>

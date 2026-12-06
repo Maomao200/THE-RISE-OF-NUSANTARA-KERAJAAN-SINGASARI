@@ -244,3 +244,44 @@ export interface PlayerProgress {
   solvedPuzzles?: string[];
   unlockedBadges?: string[];
 }
+
+export type AssessmentKind = 'pretest' | 'posttest';
+
+export interface AssessmentQuestion {
+  id: string;
+  tpId: LearningObjectiveId;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface AssessmentSessionConfig {
+  code: string;
+  title: string;
+  className?: string;
+  durationMinutes: number;
+  active: boolean;
+  createdAt: string;
+  source?: 'teacher' | 'env' | 'default';
+}
+
+export interface AssessmentAttempt {
+  id: string;
+  playerId: string;
+  nama: string;
+  noAbsen: string;
+  kelas: string;
+  sessionCode: string;
+  kind: AssessmentKind;
+  answers: number[];
+  scorePercent: number;
+  correctCount: number;
+  totalQuestions: number;
+  tpScores: Record<LearningObjectiveId, number>;
+  startedAt: string;
+  submittedAt: string;
+  durationSeconds: number;
+  autoSubmitted?: boolean;
+}
+
