@@ -6,7 +6,6 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { handleTeacherLogin, handleTeacherRekap } from './api/_lib/teacherPortal';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -636,14 +635,6 @@ async function startServer() {
       console.error('Leaderboard write error:', error);
       res.status(500).json({ error: 'Gagal menyimpan skor ke papan ranking.' });
     }
-  });
-
-  // Halaman /guru: PIN login and class recap (token terpisah dari /api/teacher)
-  app.post('/api/guru/login', (req, res) => {
-    void handleTeacherLogin(req, res);
-  });
-  app.get('/api/guru/rekap', (req, res) => {
-    void handleTeacherRekap(req, res);
   });
 
   // --- PORTAL GURU (Dilindungi PIN Guru / Kode Kelas) ---
