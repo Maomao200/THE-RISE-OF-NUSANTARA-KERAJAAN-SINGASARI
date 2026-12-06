@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-export const SUPABASE_LEADERBOARD_TABLE = 'leaderboard';
+const SUPABASE_LEADERBOARD_TABLE = 'leaderboard';
 
 export interface ServerLeaderboardEntry {
   id: string;
@@ -31,23 +31,7 @@ interface SupabaseLeaderboardRow {
   updated_at: string;
 }
 
-export function sortLeaderboard(entries: ServerLeaderboardEntry[]): ServerLeaderboardEntry[] {
-  return [...entries].sort((a, b) => {
-    if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
-    if (b.completedStagesCount !== a.completedStagesCount) {
-      return b.completedStagesCount - a.completedStagesCount;
-    }
-    if (b.completedScenesCount !== a.completedScenesCount) {
-      return b.completedScenesCount - a.completedScenesCount;
-    }
-    if (b.collectedItemsCount !== a.collectedItemsCount) {
-      return b.collectedItemsCount - a.collectedItemsCount;
-    }
-    return a.updatedAt.localeCompare(b.updatedAt);
-  });
-}
-
-export function rowToEntry(row: SupabaseLeaderboardRow): ServerLeaderboardEntry {
+function rowToEntry(row: SupabaseLeaderboardRow): ServerLeaderboardEntry {
   return {
     id: String(row.id),
     nama: String(row.nama),
@@ -63,33 +47,18 @@ export function rowToEntry(row: SupabaseLeaderboardRow): ServerLeaderboardEntry 
   };
 }
 
-export function entryToRow(entry: ServerLeaderboardEntry): SupabaseLeaderboardRow {
-  return {
-    id: entry.id,
-    nama: entry.nama,
-    no_absen: entry.noAbsen,
-    kelas: entry.kelas,
-    total_points: entry.totalPoints,
-    completed_stages_count: entry.completedStagesCount,
-    completed_scenes_count: entry.completedScenesCount,
-    collected_items_count: entry.collectedItemsCount,
-    badges_count: entry.badgesCount ?? 0,
-    hero_title: entry.heroTitle ?? null,
-    updated_at: entry.updatedAt,
-  };
-}
-
 export function getSupabaseClient(): SupabaseClient | null {
-  const rawUrl = (process.env.SUPABASE_URL || '').trim();
+  const rawUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
   const rawKey = (
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.SUPABASE_SECRET_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY ||
     ''
   ).trim();
 
-  if (!rawUrl || !rawKey) {
-    return null;
-  }
+  if (!rawUrl || !rawKey) return null;
 
   let normalizedUrl = rawUrl;
   try {
@@ -134,7 +103,7 @@ export async function fetchLeaderboardFromSupabase(
   }
 
   const rows = Array.isArray(data) ? (data as SupabaseLeaderboardRow[]) : [];
-  return sortLeaderboard(rows.map(rowToEntry));
+  return rows.map(rowToEntry);
 }
 
 export async function readJsonBody<T>(req: IncomingMessage & { body?: unknown }): Promise<T> {
