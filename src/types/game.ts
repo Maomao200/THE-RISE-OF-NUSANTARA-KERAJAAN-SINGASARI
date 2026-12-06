@@ -126,6 +126,9 @@ export interface LifeAspectInfographicCard {
   highlight: string;
   summary: string;
   icon: 'wheat' | 'coins' | 'ship' | 'users' | 'crown' | 'handshake' | 'sparkles' | 'landmark' | 'compass' | 'shield';
+  imageSrc?: string;
+  imageAlt?: string;
+  illustrationId?: 'sosial_brahmana' | 'sosial_gotong_royong' | 'politik_diplomasi' | 'politik_estafet';
 }
 
 export interface LifeAspectPromptQuestion {

@@ -36,6 +36,7 @@ import { GlossaryEntry, LifeAspectEntry, LifeAspectInfographicCard } from '../ty
 import { audioEngine, NarrationState } from '../utils/audio';
 import { ArtifactIllustration } from './svg/ArtifactIllustration';
 import { CharacterAvatar } from './svg/CharacterAvatar';
+import { PillarIllustration } from './svg/PillarIllustration';
 
 const ASPECT_THESIS_IMAGES: Record<LifeAspectEntry['id'], { src: string; alt: string }> = {
   ekonomi: {
@@ -706,24 +707,32 @@ export const EncyclopediaMode: React.FC<EncyclopediaModeProps> = ({ onBackMenu, 
                   {(selectedAspect.infographicCards || []).map((card, idx) => (
                     <div
                       key={card.label}
-                      className="rounded-xl bg-[#4a2f1a] border border-amber-200/25 p-4 flex flex-col justify-between gap-3"
+                      className="rounded-xl bg-[#4a2f1a] border border-amber-200/25 p-3.5 flex flex-col justify-between gap-3"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="w-9 h-9 rounded-lg bg-[#3d2817] border border-amber-300/30 flex items-center justify-center">
-                          {renderInfographicIcon(card.icon)}
+                      <div className="space-y-3">
+                        <PillarIllustration
+                          card={card}
+                          onZoom={(photo) => setZoomedPhoto(photo)}
+                        />
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="w-7 h-7 rounded-md bg-[#3d2817] border border-amber-300/30 flex items-center justify-center shrink-0">
+                              {renderInfographicIcon(card.icon)}
+                            </div>
+                            <p className="text-[11px] uppercase tracking-wider font-bold text-amber-300 truncate">
+                              {card.label}
+                            </p>
+                          </div>
+                          <span className="font-mono-num text-[11px] font-bold text-amber-300/80 shrink-0">
+                            0{idx + 1}
+                          </span>
                         </div>
-                        <span className="font-mono-num text-[11px] font-bold text-amber-300/80">
-                          Pilar 0{idx + 1}
-                        </span>
                       </div>
                       <div>
-                        <p className="text-[11px] uppercase tracking-wider font-bold text-amber-300">
-                          {card.label}
-                        </p>
-                        <h3 className="font-display text-base font-bold text-white mt-0.5 leading-snug">
+                        <h3 className="font-display text-base font-bold text-white leading-snug">
                           {card.highlight}
                         </h3>
-                        <p className="text-xs text-amber-100/90 mt-2 leading-relaxed">
+                        <p className="text-xs text-amber-100/90 mt-1.5 leading-relaxed">
                           {card.summary}
                         </p>
                       </div>
